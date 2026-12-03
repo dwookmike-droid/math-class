@@ -74,7 +74,11 @@
     els.crumb.innerHTML = `<span>${l.grade}</span><span>${l.unit}</span><span><b>${l.title}</b></span>`;
     document.title = `${l.title} — 수학 3D 튜터`;
     // 시각화
-    VIZ.mount(els.viz, els.hud, els.ctl, l.viz || null);
+    // 그림이 없는 단원은 예비중1 도구로 시작하고, 그것도 없으면 그림 칸을 접는다
+    const lt0 = VIZ.lessonTools && VIZ.lessonTools[l.id] && VIZ.lessonTools[l.id][0];
+    const spec = l.viz || (lt0 ? { type: lt0[0], preset: lt0[1] } : null);
+    els.stage.hidden = !spec;
+    VIZ.mount(els.viz, els.hud, els.ctl, spec);
     // 본문
     let h = `<div class="lesson-head"><div class="eyebrow">${l.grade} · ${l.unit}</div><h1>${l.title}</h1>${l.intro ? `<p class="lesson-intro">${inline(l.intro)}</p>` : ''}</div>`;
     if (l.skeleton) h += `<div class="skeleton-note">이 단원은 아직 <b>골격</b>입니다. 핵심 개념 요약과 시각화만 있고, 상세 설명·예제는 다음 단계에서 채웁니다. AI 튜터에게 바로 물어볼 수는 있습니다.</div>`;
@@ -119,11 +123,11 @@
     TUTOR.setLesson({ grade: l.grade, unit: l.unit, title: l.title, intro: l.intro, keys: l.keys, origin: origin || '' });
   }
   function home() {
-    currentId = null; location.hash = '';
+    currentId = null; location.hash = ''; els.stage.hidden = false;
     els.crumb.innerHTML = '';
     VIZ.mount(els.viz, els.hud, els.ctl, { type: 'solids', preset: 'icosa', params: { spin: true } });
     const total = LESSONS.length, vizN = LESSONS.filter(l => l.viz).length, full = LESSONS.filter(l => !l.skeleton).length, probN = LESSONS.reduce((n, l) => n + (l.examples || []).length + ((CONTENT.extra && CONTENT.extra[l.id]) || []).length, 0);
-    let h = `<div class="lesson-head"><div class="eyebrow">시작</div><h1>돌려 보고, 잘라 보고, 펼쳐 보는 수학</h1><p class="lesson-intro">왼쪽에서 단원을 고르세요. 위쪽 화면은 손으로 돌리고(드래그), 휠로 확대하고, 아래 슬라이더로 바꿔 볼 수 있습니다. 설명을 읽다가 막히면 오른쪽 <b>질문</b> 버튼으로 AI 튜터에게 바로 물어보세요.</p></div>`;
+    let h = `<div class="lesson-head"><div class="eyebrow">시작</div><h1>보고, 만지고, 이해하는 수학</h1><p class="lesson-intro">왼쪽 목록에서 단원을 고르세요. 위쪽 그림은 손가락으로 돌리고, 아래 버튼으로 바꿔 볼 수 있어요. 읽다가 막히면 <b>AI에게 질문</b>을 누르세요.</p></div>`;
     h += `<div class="def"><div class="def-label">지금 들어 있는 것</div><ul><li>단원 ${total}개${total - full ? ` (골격 ${total - full}개)` : ''} · 문제 ${probN}문항 (기본·유형·심화)</li><li>시각화가 붙은 단원 ${vizN}개 — 트리에서 주황 점으로 표시</li><li>AI 튜터: 상단 배지에서 연결 상태 확인</li></ul></div>`;
     h += `<h2>바로 가기</h2><div class="home-grid">`;
     for (const id of CONTENT.featured) { const l = resolve(id); if (!l) continue; h += `<button type="button" class="home-card" data-id="${id}"><div class="g">${l.grade} · ${l.unit}</div><div class="t">${l.title}</div><div class="d">${l.intro ? l.intro.slice(0, 60) + (l.intro.length > 60 ? '…' : '') : ''}</div></button>`; }
@@ -145,7 +149,7 @@
   $('#btn-tutor-close').addEventListener('click', () => els.tutor.classList.add('hidden'));
   els.search.addEventListener('input', () => buildTree(els.search.value));
   window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== currentId && resolve(id)) open(id); });
-  if (window.matchMedia('(max-width: 900px)').matches) els.tutor.classList.add('hidden');
+  els.tutor.classList.add('hidden');  // 처음엔 닫아 두고 「AI에게 질문」으로 연다
 
   /* ── 시작 ── */
   TUTOR.init({ log: $('#tutor-log'), form: $('#tutor-form'), input: $('#tutor-input'), send: $('#tutor-send'), select: $('#llm-select'), reset: $('#btn-tutor-reset'), badge: $('#llm-badge'), quick: $('#tutor-quick'), sub: $('#tutor-sub') });

@@ -9,9 +9,9 @@ const VIZ = (function () {
   let els = null;             // { container, hud, ctl }
 
   const COL = {
-    face: 0x2DD4BF, face2: 0x60A5FA, face3: 0xF472B6,
-    edge: 0xE8ECF5, hi: 0xF59E0B, dim: 0x3B4763, axis: 0x8790A6,
-    water: 0x38BDF8, grid: 0x243049, red: 0xF87171, green: 0x4ADE80
+    face: 0x3B82F6, face2: 0x14B8A6, face3: 0xEC4899,
+    edge: 0x1F2328, hi: 0xEA580C, dim: 0xC2C6CC, axis: 0x5B6470,
+    water: 0x38BDF8, grid: 0xD9D4C7, red: 0xE5484D, green: 0x16A34A
   };
   const TAU = Math.PI * 2;
   const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
@@ -20,7 +20,7 @@ const VIZ = (function () {
   function three(container, opts = {}) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));  // 구형 iPad 부하 줄이기
-    renderer.setClearColor(0x0B1220, 1);
+    renderer.setClearColor(0xFFFFFF, 1);  // 밝은 종이 화면
     renderer.localClippingEnabled = true;
     container.appendChild(renderer.domElement);
 
@@ -117,11 +117,11 @@ const VIZ = (function () {
     m.position.copy(pos instanceof THREE.Vector3 ? pos : new THREE.Vector3(...pos));
     return m;
   }
-  function label(text, { color = '#FFFFFF', size = 0.42, bg = null } = {}) {
+  function label(text, { color = '#1F2328', size = 0.42, bg = null } = {}) {
     const c = document.createElement('canvas'); const s = 128; c.width = s * 2; c.height = s;
     const g = c.getContext('2d');
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
-    g.font = '600 56px "IBM Plex Sans KR", "IBM Plex Mono", sans-serif';
+    g.font = '700 56px Pretendard, "Noto Sans KR", sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = color; g.fillText(text, c.width / 2, c.height / 2);
     const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
@@ -136,7 +136,7 @@ const VIZ = (function () {
   }
   function axes(len = 4, showLabels = true) {
     const grp = new THREE.Group();
-    const cfg = [[[len, 0, 0], 0xF87171, 'x'], [[0, len, 0], 0x4ADE80, 'y'], [[0, 0, len], 0x60A5FA, 'z']];
+    const cfg = [[[len, 0, 0], 0xE5484D, 'x'], [[0, len, 0], 0x16A34A, 'y'], [[0, 0, len], 0x2563EB, 'z']];
     for (const [d, col, name] of cfg) {
       const dir = new THREE.Vector3(...d).normalize();
       grp.add(new THREE.ArrowHelper(dir, new THREE.Vector3(-d[0] * 0.9, -d[1] * 0.9, -d[2] * 0.9), len * 1.9, col, 0.3, 0.16));
@@ -759,7 +759,7 @@ const VIZ = (function () {
       const box = new THREE.BoxGeometry(a, b, c);
       grp.add(new THREE.Mesh(box, mat.face(COL.face, 0.08)));
       for (const e of EDGES) grp.add(edgeLine(e, COL.dim, 0.02));
-      for (const k in V) { const l = label(k, { size: 0.4, color: '#E8ECF5' }); const v = vec(k); l.position.copy(v.clone().multiplyScalar(1.12)); grp.add(l); }
+      for (const k in V) { const l = label(k, { size: 0.4, color: '#1F2328' }); const v = vec(k); l.position.copy(v.clone().multiplyScalar(1.12)); grp.add(l); }
       const lines = [];
       if (p.mode === 'll') {
         grp.add(edgeLine(p.e1, COL.hi, 0.045)); grp.add(extended(p.e1, COL.hi));

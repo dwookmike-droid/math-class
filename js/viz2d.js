@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const { fmt, TAU } = VIZ.helpers;
-  const C = { bg: '#0B1220', grid: '#1C2740', axis: '#8790A6', ink: '#E8ECF5', dim: '#5B6784', a: '#2DD4BF', b: '#60A5FA', c: '#F472B6', hi: '#F59E0B', red: '#F87171', green: '#4ADE80' };
-  let FONT = '13px "IBM Plex Mono", "IBM Plex Sans KR", monospace';
+  const C = { bg: '#FFFFFF', grid: '#ECE8DF', axis: '#5B6470', ink: '#1F2328', dim: '#8A9099', a: '#2563EB', b: '#0D9488', c: '#DB2777', hi: '#EA580C', red: '#E5484D', green: '#16A34A', hudBg: 'rgba(255,255,255,0.94)', hudInk: '#1F2328' };  // 밝은 종이 화면
+  let FONT = '600 15px Pretendard, "Noto Sans KR", sans-serif';
 
   /* 캔버스 공용: 좌표계 + 리사이즈 + 드래그 */
   function canvas2d(container, opts = {}) {
@@ -127,7 +127,7 @@
         K.plot(x => p.a * x + p.b, C.a); K.plot(x => p.c * x + p.d, C.b);
         const det = p.a - p.c; if (Math.abs(det) > 1e-9) { const x = (p.d - p.b) / det; K.point(x, p.a * x + p.b, C.hi, 6, `(${fmt(x)}, ${fmt(p.a * x + p.b)})`); }
       } else if (p.type === 'ineq') {
-        const f = t.f(p); g.save(); g.beginPath(); g.moveTo(0, K.Y(f(K.st.xmin))); g.lineTo(K.st.w, K.Y(f(K.st.xmax))); g.lineTo(K.st.w, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = 'rgba(45,212,191,0.18)'; g.fill(); g.restore();
+        const f = t.f(p); g.save(); g.beginPath(); g.moveTo(0, K.Y(f(K.st.xmin))); g.lineTo(K.st.w, K.Y(f(K.st.xmax))); g.lineTo(K.st.w, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = 'rgba(37,99,235,0.18)'; g.fill(); g.restore();
         K.plot(f, C.a, { dash: [8, 6] });
       } else {
         const f = t.f(p); K.plot(f, C.a);
@@ -170,7 +170,7 @@
       if (p.unit) {
         K.arc(0, 0, 1, 0, TAU, { stroke: C.dim, width: 1.5 });
         K.arc(0, 0, 0.25, 0, th, { stroke: C.hi, width: 2 });
-        K.poly([[0, 0], [c, 0], [c, s]], { fill: 'rgba(45,212,191,0.18)', stroke: null });
+        K.poly([[0, 0], [c, 0], [c, s]], { fill: 'rgba(37,99,235,0.18)', stroke: null });
         K.line(0, 0, c, s, C.ink, 2.5); K.line(c, 0, c, s, C.a, 3); K.line(0, 0, c, 0, C.b, 3);
         if (p.showTan && Math.abs(c) > 0.02) { K.line(1, -1.3, 1, 1.3, C.dim, 1, [4, 4]); const t = Math.tan(th); if (Math.abs(t) < 1.35) { K.line(1, 0, 1, t, C.c, 3); K.line(0, 0, 1, t, C.dim, 1, [3, 3]); K.point(1, t, C.c, 4, `tan θ = ${fmt(t, 3)}`, 8, 0); } }
         K.point(c, s, C.hi, 6, `(cos θ, sin θ) = (${fmt(c, 3)}, ${fmt(s, 3)})`, 10, -10);
@@ -180,7 +180,7 @@
       } else {
         const b = 2.0, a = b * Math.tan(th); const h = Math.hypot(a, b);
         const A = [-1, -0.9], Bp = [-1 + b, -0.9], Cp = [-1 + b, -0.9 + a];
-        K.poly([A, Bp, Cp], { fill: 'rgba(45,212,191,0.12)', stroke: C.ink, width: 2 });
+        K.poly([A, Bp, Cp], { fill: 'rgba(37,99,235,0.12)', stroke: C.ink, width: 2 });
         K.line(A[0], A[1], Bp[0], Bp[1], C.b, 3); K.line(Bp[0], Bp[1], Cp[0], Cp[1], C.a, 3); K.line(A[0], A[1], Cp[0], Cp[1], C.c, 3);
         K.poly([[Bp[0] - 0.12, Bp[1]], [Bp[0] - 0.12, Bp[1] + 0.12], [Bp[0], Bp[1] + 0.12]], { close: false, stroke: C.ink, width: 1.5 });
         K.arc(A[0], A[1], 0.35, 0, th, { stroke: C.hi, width: 2 }); K.text('θ', A[0] + 0.45 * Math.cos(th / 2), A[1] + 0.45 * Math.sin(th / 2), { color: C.hi });
@@ -356,7 +356,7 @@
       for (let n = 0; n <= nmax + 1; n++) { g.fillText(p.rel ? fmt(n / N, 2) : n, L - 6, Y(n)); g.strokeStyle = C.grid; g.beginPath(); g.moveTo(L, Y(n)); g.lineTo(W - Rr, Y(n)); g.stroke(); }
       g.textAlign = 'center'; g.textBaseline = 'top';
       bins.forEach((b, i) => {
-        g.fillStyle = i % 2 ? 'rgba(96,165,250,0.75)' : 'rgba(45,212,191,0.75)'; g.fillRect(X(b.s) + 1, Y(b.n), X(b.e) - X(b.s) - 2, Hh - Bb - Y(b.n));
+        g.fillStyle = i % 2 ? 'rgba(96,165,250,0.75)' : 'rgba(37,99,235,0.75)'; g.fillRect(X(b.s) + 1, Y(b.n), X(b.e) - X(b.s) - 2, Hh - Bb - Y(b.n));
         g.fillStyle = C.dim; g.fillText(fmt(b.s), X(b.s), Hh - Bb + 6); g.fillStyle = C.ink; if (b.n) g.fillText(p.rel ? fmt(b.n / N, 2) : b.n, (X(b.s) + X(b.e)) / 2, Y(b.n) - 16);
       });
       g.fillStyle = C.dim; g.fillText(fmt(hi), X(hi), Hh - Bb + 6);
@@ -396,7 +396,7 @@
       g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'top';
       e.faces.forEach((f, i) => {
         const x = L + i * bw; const rel = total ? counts[i] / total : 0;
-        g.fillStyle = 'rgba(45,212,191,0.75)'; g.fillRect(x + 4, Y(rel), bw * 0.55, Hh - Bb - Y(rel));
+        g.fillStyle = 'rgba(37,99,235,0.75)'; g.fillRect(x + 4, Y(rel), bw * 0.55, Hh - Bb - Y(rel));
         g.fillStyle = 'rgba(245,158,11,0.55)'; g.fillRect(x + 4 + bw * 0.55, Y(e.p[i]), bw * 0.35, Hh - Bb - Y(e.p[i]));
         g.fillStyle = C.dim; g.fillText(f, x + bw / 2, Hh - Bb + 6); g.fillStyle = C.ink; if (total) g.fillText(fmt(rel, 3), x + bw * 0.32, Y(rel) - 16);
       });
@@ -430,7 +430,7 @@
       const p = ctx.params; const r = p.r * 0.5, a = p.deg * Math.PI / 180;
       K.grid({ step: 0.5, labels: false, arrows: false });
       K.arc(0, 0, r, 0, TAU, { stroke: C.dim, width: 1.5 });
-      K.arc(0, 0, r, 0, a, { stroke: null, fill: 'rgba(45,212,191,0.25)', sector: true });
+      K.arc(0, 0, r, 0, a, { stroke: null, fill: 'rgba(37,99,235,0.25)', sector: true });
       K.arc(0, 0, r, 0, a, { stroke: C.a, width: 4 });
       K.line(0, 0, r, 0, C.ink, 2); K.line(0, 0, r * Math.cos(a), r * Math.sin(a), C.ink, 2);
       K.arc(0, 0, 0.3, 0, a, { stroke: C.hi, width: 2 }); K.text(`${p.deg}°`, 0.45 * Math.cos(a / 2), 0.45 * Math.sin(a / 2), { color: C.hi });
@@ -453,10 +453,10 @@
       const p = ctx.params; const n = Math.round(p.n); const r = 1.7;
       K.grid({ step: 1, labels: false, arrows: false });
       const P = []; for (let i = 0; i < n; i++) { const a = Math.PI / 2 + TAU * i / n; P.push([r * Math.cos(a), r * Math.sin(a)]); }
-      if (p.mode === 'tri') { for (let i = 2; i < n - 1; i++) K.line(...P[0], ...P[i], C.hi, 1.5, [5, 4]); for (let i = 1; i < n - 1; i++) K.poly([P[0], P[i], P[i + 1]], { stroke: null, fill: i % 2 ? 'rgba(45,212,191,0.18)' : 'rgba(96,165,250,0.18)' }); }
+      if (p.mode === 'tri') { for (let i = 2; i < n - 1; i++) K.line(...P[0], ...P[i], C.hi, 1.5, [5, 4]); for (let i = 1; i < n - 1; i++) K.poly([P[0], P[i], P[i + 1]], { stroke: null, fill: i % 2 ? 'rgba(37,99,235,0.18)' : 'rgba(96,165,250,0.18)' }); }
       if (p.mode === 'diag') { for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) if (!(i === 0 && j === n - 1)) K.line(...P[i], ...P[j], i === 0 ? C.hi : C.dim, i === 0 ? 2 : 1); }
       if (p.mode === 'ext') { for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; const dx = b[0] - a[0], dy = b[1] - a[1]; K.line(b[0], b[1], b[0] + dx * 0.45, b[1] + dy * 0.45, C.c, 1.5, [4, 3]); } }
-      K.poly(P, { stroke: C.ink, width: 2.5, fill: p.mode === 'tri' ? null : 'rgba(45,212,191,0.10)' });
+      K.poly(P, { stroke: C.ink, width: 2.5, fill: p.mode === 'tri' ? null : 'rgba(37,99,235,0.10)' });
       P.forEach((q, i) => { K.point(q[0], q[1], C.hi, 4); K.text(String.fromCharCode(65 + i), q[0] * 1.15, q[1] * 1.15, { align: 'center' }); });
       const interior = (n - 2) * 180; const each = interior / n; const diag = n * (n - 3) / 2;
       K.hud([`${n}각형`, p.mode === 'tri' ? `한 꼭짓점에서 대각선을 그으면 삼각형 ${n - 2}개 → 내각의 합 = 180° × ${n - 2} = ${interior}°` : p.mode === 'diag' ? `한 꼭짓점에서 대각선 ${n - 3}개 · 전체 대각선 = ${n}×${n - 3}/2 = ${diag}개` : `외각의 합은 항상 360° · 정${n}각형 한 외각 = 360/${n} = ${fmt(360 / n, 1)}°`, `정${n}각형 한 내각 = ${interior}/${n} = ${fmt(each, 1)}°`]);
