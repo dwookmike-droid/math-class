@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수학 3D 튜터</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!-- build:css -->
+<link rel="stylesheet" href="css/app.css">
+<!-- /build:css -->
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button class="icon-btn" id="btn-nav" aria-label="단원 목록 열기">☰</button>
+    <div class="brand">
+      <span class="brand-name">수학 3D 튜터</span>
+      <span class="brand-sub">중학 · 고등</span>
+    </div>
+    <div class="crumb" id="crumb"></div>
+    <div class="topbar-right">
+      <span class="llm-badge" id="llm-badge" title="AI 튜터 연결 상태">연결 확인 중</span>
+      <button class="icon-btn" id="btn-tutor" aria-label="AI 튜터 열기">질문</button>
+    </div>
+  </header>
+
+  <nav class="sidebar" id="sidebar" aria-label="단원 목록">
+    <div class="sidebar-head">
+      <input type="search" id="search" placeholder="단원 검색 (예: 회전체, 삼각비)" autocomplete="off">
+    </div>
+    <div class="tree" id="tree"></div>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="main">
+    <section class="stage" id="stage">
+      <div class="viz-wrap">
+        <div class="viz" id="viz"></div>
+        <div class="viz-hud" id="viz-hud"></div>
+      </div>
+      <div class="viz-controls" id="viz-controls"></div>
+    </section>
+    <article class="lesson" id="lesson"></article>
+  </main>
+
+  <aside class="tutor" id="tutor" aria-label="AI 튜터">
+    <div class="tutor-head">
+      <div>
+        <div class="tutor-title">AI 튜터</div>
+        <div class="tutor-sub" id="tutor-sub">지금 보는 단원을 알고 있는 선생님</div>
+      </div>
+      <div class="tutor-head-btns">
+        <select id="llm-select" class="llm-select" title="답변 엔진"></select>
+        <button class="icon-btn" id="btn-tutor-reset" title="대화 지우기">↺</button>
+        <button class="icon-btn" id="btn-tutor-close" aria-label="닫기">×</button>
+      </div>
+    </div>
+    <div class="tutor-log" id="tutor-log"></div>
+    <div class="tutor-quick" id="tutor-quick"></div>
+    <form class="tutor-form" id="tutor-form">
+      <textarea id="tutor-input" rows="2" placeholder="예: 원뿔 부피에 왜 1/3이 붙어요?"></textarea>
+      <button type="submit" id="tutor-send">보내기</button>
+    </form>
+  </aside>
+  <div class="term-pop" id="term-pop" hidden><div class="term-pop-head"><b id="term-pop-title"></b><button type="button" class="term-pop-close" id="term-pop-close" aria-label="닫기">×</button></div><div id="term-pop-body"></div></div>
+</div>
+
+<!-- build:js -->
+<script src="js/content.js"></script>
+<script src="js/content-m2.js"></script>
+<script src="js/content-m3.js"></script>
+<script src="js/content-h1.js"></script>
+<script src="js/content-h2.js"></script>
+<script src="js/content-h3.js"></script>
+<script src="js/content-h4.js"></script>
+<script src="js/content-origin.js"></script>
+<script src="js/glossary.js"></script>
+<script src="js/viz.js"></script>
+<script src="js/viz2d.js"></script>
+<script src="js/tools-m1.js"></script>
+<script src="js/tutor.js"></script>
+<script src="js/app.js"></script>
+<!-- /build:js -->
+</body>
+</html>

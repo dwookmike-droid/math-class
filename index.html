@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>수학 수업판</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/app.css?v=20261203154401">
+<link rel="stylesheet" href="css/class.css?v=20261203154401">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']], processEscapes: true }, svg: { fontCache: 'global' }, startup: { typeset: false } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+</head>
+<body class="cls">
+<div id="cls">
+  <header class="c-top">
+    <div class="c-brand">수학 수업판 <small id="c-role"></small></div>
+    <div class="c-now" id="c-now"></div>
+    <div class="c-top-r" id="c-top-r"></div>
+  </header>
+  <nav class="c-path" id="c-path" aria-label="진도"></nav>
+  <nav class="c-tabs" id="c-tabs" role="tablist"></nav>
+  <main class="c-main">
+    <section class="c-pane" id="c-pane"></section>
+    <section class="c-stage" id="c-stage" hidden>
+      <div class="c-toolbtns" id="c-toolbtns"></div>
+      <div class="viz-wrap"><div class="viz" id="viz"></div><div class="viz-hud" id="viz-hud"></div></div>
+      <div class="viz-controls" id="viz-controls"></div>
+    </section>
+    <aside class="c-teacher" id="c-teacher" hidden></aside>
+  </main>
+  <div class="c-overlay" id="c-overlay" hidden></div>
+</div>
+<script src="js/class-config.js?v=20261203154401"></script>
+<script src="js/content.js?v=20261203154401"></script>
+<script src="js/content-m2.js?v=20261203154401"></script>
+<script src="js/glossary.js?v=20261203154401"></script>
+<script src="js/viz.js?v=20261203154401"></script>
+<script src="js/viz2d.js?v=20261203154401"></script>
+<script src="js/tools-m1.js?v=20261203154401"></script>
+<script src="js/practice.js?v=20261203154401"></script>
+<script src="js/class-data.js?v=20261203154401"></script>
+<script src="js/sync.js?v=20261203154401"></script>
+<script src="js/class.js?v=20261203154401"></script>
+</body>
+</html>
