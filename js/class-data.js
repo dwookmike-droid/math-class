@@ -7,7 +7,7 @@ const CLASS = {
   months: ['12월', '1월', '2월', '나중에'],
   steps: [
     {
-      id: 's1', month: '12월', no: '1회', date: '12/2', title: '소수와 합성수', lesson: 'm1-prime',
+      id: 's1', sum: ["약수: 어떤 수를 나누어떨어지게 하는 수. 12의 약수는 1, 2, 3, 4, 6, 12.", "소수: 약수가 1과 자기 자신, 딱 2개인 수. 2, 3, 5, 7, 11, 13 …", "합성수: 약수가 3개 이상인 수. 4, 6, 8, 9 …", "1은 약수가 1개뿐이라 소수도 합성수도 아니다. 2는 하나뿐인 짝수 소수."], month: '12월', no: '1회', date: '12/2', title: '소수와 합성수', lesson: 'm1-prime',
       question: 'Why do some cicadas wait 13 or 17 years? (왜 어떤 매미는 13년, 17년을 기다릴까?)',
       frame: '___ is a prime number because ___.',
       tools: [
@@ -29,7 +29,7 @@ const CLASS = {
       }
     },
     {
-      id: 's2', month: '12월', no: '3회', date: '12/9', title: '거듭제곱과 소인수분해', lesson: 'm1-prime',
+      id: 's2', sum: ["거듭제곱: 같은 수를 여러 번 곱한 것을 줄여 쓴 것. 2 × 2 × 2 = 2³ (밑 2, 지수 3)", "지수는 「곱한 횟수」. 2³ = 8 이지 6이 아니다.", "소인수분해: 자연수를 소수들만의 곱으로 나타내기. 60 = 2² × 3 × 5", "어떤 길로 쪼개도 끝에 남는 소수는 같다 — 수마다 하나뿐인 「지문」."], month: '12월', no: '3회', date: '12/9', title: '거듭제곱과 소인수분해', lesson: 'm1-prime',
       question: 'Does every number have its own fingerprint? (수마다 자기만의 지문이 있을까?)',
       frame: 'When I split ___, I always get ___.',
       tools: [
@@ -51,7 +51,7 @@ const CLASS = {
       }
     },
     {
-      id: 's3', month: '12월', no: '5회', date: '12/16', title: '최대공약수와 최소공배수', lesson: 'm1-prime',
+      id: 's3', sum: ["공약수: 두 수에 모두 있는 약수. 그중 가장 큰 것이 최대공약수.", "공배수: 두 수에 모두 있는 배수. 그중 가장 작은 것이 최소공배수.", "소인수분해해서 겹치는 것의 곱 = 최대공약수, 전부의 곱 = 최소공배수.", "최대공약수가 1인 두 수는 서로소. (예: 8과 15)"], month: '12월', no: '5회', date: '12/16', title: '최대공약수와 최소공배수', lesson: 'm1-prime',
       question: 'When will they meet again? (둘은 언제 다시 만날까?)',
       frame: 'The LCM of ___ and ___ is ___, so ___.',
       tools: [
@@ -72,7 +72,7 @@ const CLASS = {
       }
     },
     {
-      id: 's4', month: '12월', no: '7회', date: '12/23', title: '양수·음수, 절댓값, 대소', lesson: 'm1-int',
+      id: 's4', sum: ["0보다 큰 수는 양수(+), 0보다 작은 수는 음수(−). 0은 둘 다 아니다.", "정수: …, −2, −1, 0, 1, 2, … (양의 정수, 0, 음의 정수)", "수직선에서 오른쪽(위)으로 갈수록 크다. 그래서 −7 < −3.", "절댓값 |a|: 0에서 그 수까지의 거리. |−4| = 4, |4| = 4."], month: '12월', no: '7회', date: '12/23', title: '양수·음수, 절댓값, 대소', lesson: 'm1-int',
       question: 'What is colder than zero? (0도보다 더 추운 것은 어떻게 쓸까?)',
       frame: '___ is less than ___. It is farther from zero than ___.',
       tools: [
@@ -93,7 +93,7 @@ const CLASS = {
       }
     },
     {
-      id: 's5', month: '1월', no: '1/6~', title: '정수의 덧셈과 뺄셈', lesson: 'm1-int',
+      id: 's5', sum: ["양수를 더하면 수직선에서 오른쪽으로, 음수를 더하면 왼쪽으로 간다.", "부호가 같으면 절댓값끼리 더하고 그 부호. (−2) + (−4) = −6", "부호가 다르면 절댓값의 차에 절댓값이 큰 쪽 부호. (+3) + (−5) = −2", "빼기는 부호를 바꿔 더하기. (−2) − (−4) = (−2) + (+4) = 2"], month: '1월', no: '1/6~', title: '정수의 덧셈과 뺄셈', lesson: 'm1-int',
       question: 'How far is it from −3 ℃ to 5 ℃? (영하 3도에서 영상 5도까지는 몇 도 차이일까?)',
       frame: '___ plus ___ is ___ because ___.',
       tools: [
@@ -115,7 +115,7 @@ const CLASS = {
       }
     },
     {
-      id: 's6', month: '1월', no: '1월', title: '유리수, 곱셈과 나눗셈', lesson: 'm1-int',
+      id: 's6', sum: ["곱셈·나눗셈은 부호 먼저: 음수가 짝수 개면 +, 홀수 개면 −.", "(−3) × (−4) = +12, (−3) × 4 = −12", "나눗셈은 역수를 곱하는 것. ÷ 2/3 는 × 3/2", "모든 정수는 유리수다. 3 = 3/1"], month: '1월', no: '1월', title: '유리수, 곱셈과 나눗셈', lesson: 'm1-int',
       question: 'Why is negative times negative positive? (음수 곱하기 음수는 왜 양수일까?)',
       frame: 'If I multiply ___ negative numbers, the answer is ___.',
       tools: [{ label: '수직선 (절댓값)', type: 'numberline', preset: 'abs' }],
@@ -134,7 +134,7 @@ const CLASS = {
       }
     },
     {
-      id: 's7', month: '1월', no: '1월', title: '혼합 계산', lesson: 'm1-int',
+      id: 's7', sum: ["순서: 거듭제곱 → 괄호 → 곱셈·나눗셈 → 덧셈·뺄셈", "곱셈·나눗셈끼리, 덧셈·뺄셈끼리는 왼쪽부터.", "−3² = −9, (−3)² = 9 — 괄호가 지수가 닿는 곳을 정한다."], month: '1월', no: '1월', title: '혼합 계산', lesson: 'm1-int',
       question: 'Does the order of calculation matter? (계산 순서가 바뀌면 답도 바뀔까?)',
       frame: 'First I ___, then I ___.',
       tools: [],
@@ -153,7 +153,7 @@ const CLASS = {
       }
     },
     {
-      id: 's8', month: '2월', no: '2월', title: '문자의 사용과 식의 값', lesson: 'm1-expr',
+      id: 's8', sum: ["곱하기 기호는 생략한다: a × 3 = 3a, a × b = ab", "나누기는 분수로: x ÷ 5 = x/5", "대입: 문자 자리에 수를 넣기. 음수는 꼭 괄호에 넣는다.", "x = −2 이면 x² = (−2)² = 4"], month: '2월', no: '2월', title: '문자의 사용과 식의 값', lesson: 'm1-expr',
       question: 'Why do we use letters in math? (수학에서는 왜 문자를 쓸까?)',
       frame: 'If x is ___, the value of ___ is ___.',
       tools: [{ label: '식 타일 · 대입', type: 'algtiles', preset: 'like' }],
@@ -172,7 +172,7 @@ const CLASS = {
       }
     },
     {
-      id: 's9', month: '2월', no: '2월', title: '일차식의 계산 (동류항)', lesson: 'm1-expr',
+      id: 's9', sum: ["항: 3x, −5, … 처럼 + 로 이어진 하나하나. 부호도 항에 들어간다.", "동류항: 문자와 차수가 같은 항. 3x 와 −5x 는 동류항, 3x 와 3 은 아니다.", "동류항끼리만 모은다: 3x + 2x = 5x, 2x + 3 은 그대로.", "괄호 앞이 − 이면 안의 부호가 모두 바뀐다: −(2x − 3) = −2x + 3"], month: '2월', no: '2월', title: '일차식의 계산 (동류항)', lesson: 'm1-expr',
       question: 'Can we add x and 1? (x 와 1 은 더할 수 있을까?)',
       frame: '___ and ___ are like terms because ___.',
       tools: [{ label: '동류항 모으기', type: 'algtiles', preset: 'like' }, { label: '0 쌍 지우기', type: 'algtiles', preset: 'zero' }],
@@ -191,7 +191,7 @@ const CLASS = {
       }
     },
     {
-      id: 's10', month: '2월', no: '2월', title: '순서쌍과 좌표', lesson: 'm1-coord',
+      id: 's10', sum: ["순서쌍 (x, y): 앞이 가로(x), 뒤가 세로(y). (2, 3) 과 (3, 2) 는 다른 점.", "x축과 y축이 만나는 점이 원점 O(0, 0).", "사분면: 오른쪽 위부터 시계 반대 방향으로 제1, 2, 3, 4사분면.", "축 위의 점은 어느 사분면에도 속하지 않는다."], month: '2월', no: '2월', title: '순서쌍과 좌표', lesson: 'm1-coord',
       question: 'How many numbers do we need to say where something is? (위치를 말하려면 수가 몇 개 필요할까?)',
       frame: 'The point (___, ___) is in quadrant ___.',
       tools: [{ label: '점 찍기', type: 'coordpick', preset: 'place' }, { label: '좌표 읽기', type: 'coordpick', preset: 'read' }],
@@ -210,7 +210,7 @@ const CLASS = {
       }
     },
     {
-      id: 's11', month: '2월', no: '2월', title: '정비례 (표와 그래프)', lesson: 'm1-prop',
+      id: 's11', sum: ["x 가 2배, 3배가 될 때 y 도 2배, 3배가 되면 정비례.", "정비례는 y = ax 꼴. 표에서 y ÷ x 가 늘 같다.", "그래프는 원점을 지나는 직선.", "y = 2x + 1 처럼 더하는 수가 붙으면 정비례가 아니다."], month: '2월', no: '2월', title: '정비례 (표와 그래프)', lesson: 'm1-prop',
       question: 'If you buy twice as many, do you pay twice as much? (두 배 사면 값도 두 배일까?)',
       frame: 'When x doubles, y ___.',
       tools: [{ label: '표 → 그래프', type: 'coordpick', preset: 'prop' }, { label: 'y = ax 그래프', type: 'graph', preset: 'prop' }],

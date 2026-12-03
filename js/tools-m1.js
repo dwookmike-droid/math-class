@@ -37,7 +37,7 @@
 
   /* ═════ T01 직사각형 배열 ═════ */
   function rectarray(ctx) {
-    const S = shell(ctx, 'T01 직사각형 배열');
+    const S = shell(ctx, '직사각형 만들기');
     function render() {
       const p = ctx.params; const n = p.n; S.clear();
       S.bar.appendChild(numInput(n, v => { p.n = Math.max(1, Math.min(60, v)); p.w = 0; p.found = []; render(); changed(ctx); }, { min: 1, max: 60, label: '타일' }));
@@ -54,7 +54,7 @@
       const area = el('div', 'tl-tiles');
       if (p.w) {
         const w = p.w, full = Math.floor(n / w), left = n % w; const rows = full + (left ? 1 : 0);
-        const size = Math.max(10, Math.min(34, Math.floor(Math.min(560 / w, 230 / rows))));
+        const size = Math.max(14, Math.min(46, Math.floor(Math.min(620 / w, 260 / rows))));
         area.style.gridTemplateColumns = `repeat(${w}, ${size}px)`;
         for (let i = 0; i < n; i++) { const t = el('div', 'tl-tile' + (left && i >= full * w ? ' bad' : '')); t.style.width = t.style.height = size + 'px'; area.appendChild(t); }
         S.body.appendChild(area);
@@ -76,7 +76,7 @@
 
   /* ═════ T02 소수 체 ═════ */
   function sieve(ctx) {
-    const S = shell(ctx, 'T02 소수 체');
+    const S = shell(ctx, '소수 체');
     function render() {
       const p = ctx.params; S.clear();
       const seg = el('div', 'seg');
@@ -131,7 +131,7 @@
   /* ═════ T07 소인수 나무 ═════ */
   // 나무: { v, k:[left,right] | null }
   function factortree(ctx) {
-    const S = shell(ctx, 'T07 소인수 나무');
+    const S = shell(ctx, '소인수 나무');
     const leaves = (t, out = []) => { if (t.k) { leaves(t.k[0], out); leaves(t.k[1], out); } else out.push(t); return out; };
     const nodeAt = (t, path) => path.reduce((n, i) => n.k[i], t);
     function layout(t) { // 잎 순서로 x, 깊이로 y
@@ -146,20 +146,20 @@
       again.onclick = () => { const ls = leaves(p.tree); if (ls.every(l => isPrime(l.v))) p.done = p.done.concat(powForm(ls.map(l => l.v))).slice(-4); p.tree = { v: p.tree.v, k: null }; p.sel = ''; render(); changed(ctx); };
       S.bar.appendChild(again);
       const L = layout(p.tree);
-      const W = Math.max(320, L.W * 70), H = (L.D + 1) * 64 + 10;
+      const W = Math.max(320, L.W * 84), H = (L.D + 1) * 82 + 14;
       const svgNS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'tl-tree');
-      const px = x => (x + 0.5) * W / L.W, py = d => 30 + d * 64;
-      for (const q of L.nodes) if (q.kids) for (const kx of q.kids) { const ln = document.createElementNS(svgNS, 'line'); ln.setAttribute('x1', px(q.x)); ln.setAttribute('y1', py(q.d) + 16); ln.setAttribute('x2', px(kx)); ln.setAttribute('y2', py(q.d + 1) - 16); ln.setAttribute('class', 'edge'); svg.appendChild(ln); }
+      const px = x => (x + 0.5) * W / L.W, py = d => 38 + d * 82;
+      for (const q of L.nodes) if (q.kids) for (const kx of q.kids) { const ln = document.createElementNS(svgNS, 'line'); ln.setAttribute('x1', px(q.x)); ln.setAttribute('y1', py(q.d) + 28); ln.setAttribute('x2', px(kx)); ln.setAttribute('y2', py(q.d + 1) - 28); ln.setAttribute('class', 'edge'); svg.appendChild(ln); }
       for (const q of L.nodes) {
         const leaf = !q.n.k, pr = isPrime(q.n.v), key = 'r' + q.path.join('');  // 뿌리도 빈 문자열이 되지 않게
         const g = document.createElementNS(svgNS, 'g'); g.setAttribute('class', 'nd' + (leaf ? (pr ? ' prime' : ' open') : '') + (p.sel === key && leaf ? ' sel' : ''));
-        const c = document.createElementNS(svgNS, 'circle'); c.setAttribute('cx', px(q.x)); c.setAttribute('cy', py(q.d)); c.setAttribute('r', 22);
-        const tx = document.createElementNS(svgNS, 'text'); tx.setAttribute('x', px(q.x)); tx.setAttribute('y', py(q.d) + 6); tx.textContent = q.n.v;
+        const c = document.createElementNS(svgNS, 'circle'); c.setAttribute('cx', px(q.x)); c.setAttribute('cy', py(q.d)); c.setAttribute('r', 28);
+        const tx = document.createElementNS(svgNS, 'text'); tx.setAttribute('x', px(q.x)); tx.setAttribute('y', py(q.d) + 7); tx.textContent = q.n.v;
         g.append(c, tx);
         if (leaf && !pr) { g.style.cursor = 'pointer'; g.addEventListener('click', () => { p.sel = key; p.msg = ''; render(); changed(ctx); }); }
         svg.appendChild(g);
       }
-      svg.style.maxWidth = (L.W * 90) + 'px'; svg.style.maxHeight = (H * 1.1) + 'px';
+      svg.style.maxWidth = (L.W * 110) + 'px'; svg.style.maxHeight = (H * 1.1) + 'px';
       const wrap = el('div', 'tl-treewrap'); wrap.appendChild(svg); S.body.appendChild(wrap);
       const f = el('div', 'tl-row');
       const ls = leaves(p.tree);
@@ -189,7 +189,7 @@
 
   /* ═════ T08 소인수 벤 그림 ═════ */
   function primevenn(ctx) {
-    const S = shell(ctx, 'T08 소인수 벤 그림');
+    const S = shell(ctx, '소인수 벤 그림');
     function render() {
       const p = ctx.params; S.clear();
       S.bar.appendChild(numInput(p.a, v => { p.a = Math.max(2, Math.min(999, v)); p.show = false; render(); changed(ctx); }, { min: 2, max: 999, label: 'A' }));
@@ -239,7 +239,7 @@
 
   /* ═════ T11 수직선 조작기 (세로 온도계 / 가로) ═════ */
   function numline2(ctx) {
-    const S = shell(ctx, 'T11 수직선 조작기');
+    const S = shell(ctx, '수직선');
     function render() {
       const p = ctx.params; S.clear();
       const seg = el('div', 'seg');
@@ -388,7 +388,7 @@
       const ptsP = p.mode === 'prop' ? [-2, -1, 0, 1, 2].map(x => [x, p.k * x]).filter(([, y]) => Math.abs(y) <= N) : [];
       if (p.mode === 'read' || (p.show && p.mode === 'place')) mk('circle', { cx: X(ta), cy: Y(tb), r: 8, class: 'tgt' });
       if (p.show && p.mode === 'prop') { ptsP.forEach(([x, y]) => mk('circle', { cx: X(x), cy: Y(y), r: 6, class: 'tgt' })); mk('line', { x1: X(-N), y1: Y(-N * p.k), x2: X(N), y2: Y(N * p.k), class: 'propl' }); }
-      p.picked.forEach(([x, y]) => mk('circle', { cx: X(x), cy: Y(y), r: 7, class: 'mine' }));
+      p.picked.forEach(([x, y]) => { mk('circle', { cx: X(x), cy: Y(y), r: 8, class: 'mine' }); if (p.mode !== 'prop' || p.picked.length <= 2) mk('text', { x: X(x) + 11, y: Y(y) - 10, class: 'mlab' }, `(${String(x).replace('-', '−')}, ${String(y).replace('-', '−')})`); });
       if (p.mode !== 'read') for (let x = -N; x <= N; x++) for (let y = -N; y <= N; y++) { const h = mk('circle', { cx: X(x), cy: Y(y), r: 13, class: 'hit' }); h.addEventListener('click', () => { if (p.mode === 'place') p.picked = [[x, y]]; else { const has = p.picked.findIndex(q => q[0] === x && q[1] === y); p.picked = has >= 0 ? p.picked.filter((_, i) => i !== has) : p.picked.concat([[x, y]]); } p.show = false; render(); changed(ctx); }); }
       const wrap = el('div', 'tl-coordwrap'); wrap.appendChild(svg);
       const side = el('div', 'tl-side');

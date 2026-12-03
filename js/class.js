@@ -1,302 +1,325 @@
-/* 수학 수업판 — 화면과 동기화
-   역할: ?role=board (원장 iPad, 프로젝터) / ?role=student (학생 태블릿). 방 번호: ?room=1234
-   공유 상태 S 하나를 두 기기가 주고받는다. 원장이 단원·탭·문제를 고르고, 학생은 그 안에서 조작·입력한다. */
+/* 오늘의 수학 (수업판) — 화면과 동기화
+   역할: ?role=board (원장 iPad · 프로젝터) / ?role=student (학생 태블릿), 방 번호 ?room=1234
+   한 화면에 한 가지. 아래 「수업 순서」를 원장이 넘기면 학생 화면이 따라온다(Desmos의 Sync to me).
+   「멈춤」은 학생 화면을 덮어 앞을 보게 한다(Pause). 공유 상태 S 하나를 두 기기가 주고받는다. */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const minus = v => String(v).replace(/-/g, '−');
   const qs = new URLSearchParams(location.search);
   const ROLE = qs.get('role') === 'board' ? 'board' : qs.get('role') === 'student' ? 'student' : null;
+  const isBoard = ROLE === 'board';
   const STEPS = CLASS.steps, stepById = Object.fromEntries(STEPS.map(s => [s.id, s]));
   const lessonById = Object.fromEntries(CONTENT.lessons.map(l => [l.id, l]));
-  const TABS = [['concept', '개념'], ['tool', '도구'], ['practice', '연습'], ['mini', 'Mini'], ['terms', '용어'], ['notes', '오답 노트']];
-  const blankPr = () => ({ gen: '', seed: 0, ans: '', work: '', checked: false, ok: null, why: '', reveal: false });
+  const FLOW = [['ask', '질문'], ['do', '해 보기'], ['sum', '정리'], ['prob', '문제'], ['mini', '틀린 말'], ['words', '단어'], ['notes', '오답']];
+  const WHY = ['계산 실수', '부호를 놓침', '개념이 헷갈림', '문제를 잘못 읽음'];
+  const blankPr = () => ({ gen: '', seed: 0, ans: '', work: '', checked: false, ok: null, why: '', hint: 0 });
   const blankMini = () => ({ picks: [null, null, null], fixes: ['', '', ''], reveal: false });
-  let S = { step: 's1', tab: 'concept', viz: null, pr: blankPr(), mini: blankMini(), termsHide: false, prog: SYNC.records.progress(), ver: 0 };
-  let link = null, linkState = 'off', room = null, teacherOpen = false, applying = false, peerSeen = false;
+  let S = { step: 's1', at: 'ask', predict: '', viz: null, pr: blankPr(), mini: blankMini(), hideKo: false, pause: false, prog: SYNC.records.progress(), ver: 0 };
+  let link = null, linkState = 'off', room = null, applying = false, peerSeen = false, sheet = null;
   const connected = () => !!link && linkState === 'on';
-  const isBoard = ROLE === 'board';
-  const follow = () => ROLE === 'student' && !!link;   // 학생이 방에 들어와 있으면 원장 화면을 따라간다
-  const canNav = () => !follow();
+  const follow = () => ROLE === 'student' && !!link;        // 방에 들어온 학생은 원장 화면을 따라간다
+  const canLead = () => !follow();                          // 단원·순서를 바꿀 수 있는가
+  const canAnswer = () => !isBoard || !connected() || !peerSeen;  // 학생이 들어와 있으면 원장은 보기만
 
-  /* ── 보내기 ── */
+  // 캔버스 도구(그래프·수직선 걷기)도 밝은 화면에 맞춘다
+  VIZ.helpers.theme2d({ bg: '#FFFFFF', grid: '#ECE8DF', axis: '#5B6470', ink: '#1F2328', dim: '#8A9099', a: '#2563EB', b: '#C2410C', c: '#16A34A', hi: '#E5484D', red: '#E5484D', green: '#16A34A', hudBg: 'rgba(255,255,255,0.94)', hudInk: '#1F2328' }, '600 17px Pretendard, "Noto Sans KR", sans-serif');
+
+  /* ── 주고받기 ── */
   let sendTimer = 0;
-  function commit(opts = {}) {
+  function commit(o = {}) {
     S.ver++;
-    if (!opts.noRender) render();
+    if (!o.quiet) render();
     if (!link) return;
     clearTimeout(sendTimer);
     const go = () => link && link.send({ t: 'state', s: S });
-    if (opts.debounce) sendTimer = setTimeout(go, 250); else go();
+    if (o.debounce) sendTimer = setTimeout(go, 250); else go();
   }
   function onMsg(m) {
     if (!peerSeen) { peerSeen = true; setTimeout(render, 0); }
     if (m.t === 'hello' && isBoard) { link.send({ t: 'state', s: S, force: true }); return; }
     if (m.t === 'state' && m.s) {
       if (m.s.ver < S.ver && !m.force) return;
-      const prevTab = S.tab, prevStep = S.step;
-      S = m.s; if (!isBoard) S.prog = m.s.prog || {}; else S.prog = SYNC.records.progress();
-      render({ remote: true, stepChanged: prevStep !== S.step, tabChanged: prevTab !== S.tab });
-      return;
+      S = m.s; S.prog = isBoard ? SYNC.records.progress() : (m.s.prog || {});
+      render({ remote: true });
     }
-    if (m.t === 'att' && m.a) { SYNC.records.add(m.a); if (S.tab === 'notes' || S.tab === 'practice') render({ remote: true }); }
+    if (m.t === 'att' && m.a) { SYNC.records.add(m.a); if (S.at === 'notes') render({ remote: true }); }
   }
   async function join(code) {
-    room = code; peerSeen = false; if (ROLE === 'student') S.ver = 0; try { sessionStorage.setItem('mt_room_' + ROLE, code); } catch (e) { /* ignore */ }
+    room = code; peerSeen = false; if (ROLE === 'student') S.ver = 0;
+    try { sessionStorage.setItem('mt_room_' + ROLE, code); } catch (e) { /* ignore */ }
     linkState = 'wait'; renderTop();
-    link = await SYNC.connect(code, onMsg, st => { linkState = st; renderTop(); if (st === 'on' && ROLE === 'student') link && link.send({ t: 'hello' }); if (st === 'on' && isBoard) link && link.send({ t: 'state', s: S }); });
-    if (!link) { linkState = 'err'; }
+    link = await SYNC.connect(code, onMsg, st => {
+      linkState = st; renderTop();
+      if (st === 'on' && link) link.send(ROLE === 'student' ? { t: 'hello' } : { t: 'state', s: S });
+    });
+    if (!link) linkState = 'err';
     render();
   }
-  function leave() { if (link) link.close(); link = null; linkState = 'off'; room = null; try { sessionStorage.removeItem('mt_room_' + ROLE); } catch (e) { /* ignore */ } render(); }
+  function leave() { if (link) link.close(); link = null; linkState = 'off'; room = null; peerSeen = false; S.pause = false; try { sessionStorage.removeItem('mt_room_' + ROLE); } catch (e) { /* ignore */ } render(); }
 
-  /* ── 상단 ── */
+  /* ── 위 ── */
   function renderTop() {
-    $('#c-role').textContent = isBoard ? '· 원장' : ROLE === 'student' ? '· 학생' : '';
     const st = stepById[S.step];
-    $('#c-now').innerHTML = st ? `<b>${esc(st.title)}</b> <span>${esc(st.month)} ${esc(st.no)}</span>` : '';
-    const r = $('#c-top-r'); r.innerHTML = '';
-    const pill = document.createElement('span'); pill.className = 'c-pill ' + (connected() ? 'on' : linkState === 'wait' ? 'wait' : linkState === 'err' ? 'err' : 'off');
-    pill.textContent = connected() ? `연결됨 · 방 ${room}` : linkState === 'wait' ? '연결 중…' : linkState === 'err' ? '연결 안 됨' : (ROLE === 'student' ? '혼자 하기' : '연결 전');
-    r.appendChild(pill);
-    if (SYNC.mode() === 'local' && link) { const n = document.createElement('span'); n.className = 'c-pill off'; n.textContent = '시험 모드(같은 브라우저)'; n.title = 'class-config.js 에 Supabase 설정이 없어 같은 브라우저의 창끼리만 이어집니다.'; r.appendChild(n); }
-    const btn = (t, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'c-btn ' + cls; b.textContent = t; b.onclick = fn; r.appendChild(b); return b; };
+    $('#k-unit-sub').textContent = `${st.month} ${st.no}${st.date ? ' · ' + st.date : ''}`;
+    $('#k-unit-t').textContent = st.title;
+    $('#k-unit').disabled = !canLead();
+    const r = $('#k-top-r'); r.innerHTML = '';
+    const chip = (t, cls) => { const c = document.createElement('span'); c.className = 'k-chip ' + cls; c.textContent = t; r.appendChild(c); };
+    const btn = (t, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'k-btn ' + cls; b.textContent = t; b.onclick = fn; r.appendChild(b); return b; };
     if (isBoard) {
-      if (!link) btn('수업 시작', () => { join(SYNC.newRoom()).then(showQR); }, 'primary');
-      else { btn('QR', showQR); btn('끝내기', () => { if (confirm('수업 방을 닫을까요? 학생 화면은 혼자 하기로 바뀝니다.')) leave(); }); }
-      const t = btn(teacherOpen ? '원장 노트 닫기' : '원장 노트', () => { teacherOpen = !teacherOpen; render(); }, teacherOpen ? 'warn' : '');
-      t.title = '프로젝터에도 보입니다. 필요할 때만 여세요.';
+      if (!link) btn('수업 열기', () => join(SYNC.newRoom()).then(showQR), 'primary');
+      else {
+        chip(connected() ? (peerSeen ? `학생 연결됨 · ${room}` : `학생 기다리는 중 · ${room}`) : '연결 중…', connected() && peerSeen ? 'on' : 'wait');
+        btn('QR', showQR);
+        btn(S.pause ? '멈춤 풀기' : '멈춤', () => { S.pause = !S.pause; commit(); }, S.pause ? 'warn' : '');
+      }
+      btn('원장 노트', () => openSheet('teacher'), sheet === 'teacher' ? 'warn' : 'ghost');
     } else if (ROLE === 'student') {
-      if (!link) btn('방 들어가기', askRoom, 'primary'); else btn('나가기', leave);
+      if (link) { chip(connected() ? '선생님과 연결됨' : linkState === 'err' ? '연결 안 됨' : '연결 중…', connected() ? 'on' : linkState === 'err' ? 'err' : 'wait'); btn('나가기', () => { if (confirm('혼자 하기로 바꿀까요?')) leave(); }, 'ghost'); }
+      else btn('선생님 방 들어가기', askRoom, 'primary');
     }
+    $('#k-pause').hidden = !(ROLE === 'student' && link && S.pause);
   }
   function showQR() {
     if (!room) return;
     const url = location.origin + location.pathname + '?role=student&room=' + room;
-    const ov = $('#c-overlay'); ov.hidden = false;
-    let qr = '';
-    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 7, margin: 2, scalable: true }); } catch (e) { qr = '<p>QR을 만들 수 없어요. 아래 번호를 입력하세요.</p>'; }
-    ov.innerHTML = `<div class="c-qr"><div class="c-qr-img">${qr}</div><div class="c-qr-code">방 번호 <b>${room}</b></div><p>태블릿 카메라로 찍거나, 수업판을 열고 「방 들어가기」에 번호를 넣어요.</p><button type="button" class="c-btn primary" id="c-qr-close">닫기</button></div>`;
-    $('#c-qr-close').onclick = () => { ov.hidden = true; };
+    let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 7, margin: 2, scalable: true }); } catch (e) { qr = ''; }
+    modal(`<h2>태블릿으로 찍어요</h2><div class="k-qr">${qr}</div><div class="k-note">또는 방 번호</div><div class="k-room">${room}</div><button type="button" class="k-btn primary big" data-close>닫기</button>`);
   }
   function askRoom() {
-    const ov = $('#c-overlay'); ov.hidden = false;
-    ov.innerHTML = `<div class="c-qr"><label class="c-join">방 번호 <input id="c-room" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="c-row"><button type="button" class="c-btn primary" id="c-go">들어가기</button><button type="button" class="c-btn" id="c-cancel">혼자 하기</button></div></div>`;
-    const inp = $('#c-room'); inp.focus();
-    const go = () => { const v = (inp.value.match(/\d{4}/) || [])[0]; if (!v) { inp.classList.add('bad'); return; } ov.hidden = true; join(v); };
-    $('#c-go').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); }; $('#c-cancel').onclick = () => { ov.hidden = true; };
+    modal(`<h2>선생님 방 번호</h2><p class="k-note">선생님 화면에 보이는 4자리 수</p><input class="k-roomin" id="k-roomin" inputmode="numeric" maxlength="4" autocomplete="off"><div class="k-row" style="justify-content:center"><button type="button" class="k-btn primary big" id="k-go">들어가기</button><button type="button" class="k-btn ghost" data-close>혼자 할래요</button></div>`);
+    const inp = $('#k-roomin'); inp.focus();
+    const go = () => { const v = (inp.value.match(/\d{4}/) || [])[0]; if (!v) { inp.classList.add('bad'); return; } closeModal(); join(v); };
+    $('#k-go').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   }
+  function modal(html) { const m = $('#k-modal'); m.hidden = false; m.innerHTML = `<div class="k-box">${html}</div>`; m.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal); m.onclick = e => { if (e.target === m) closeModal(); }; }
+  function closeModal() { $('#k-modal').hidden = true; }
 
-  /* ── 진도 줄 ── */
-  function renderPath() {
-    const nav = $('#c-path'); nav.innerHTML = ''; nav.hidden = follow();
-    for (const mo of CLASS.months) {
-      const grp = document.createElement('div'); grp.className = 'c-month' + (mo === '나중에' ? ' later' : '');
-      grp.innerHTML = `<div class="c-month-lab">${esc(mo)}</div>`;
-      for (const st of STEPS.filter(s => s.month === mo)) {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'c-card' + (st.id === S.step ? ' on' : '') + (S.prog[st.id] ? ' done' : '');
-        b.innerHTML = `<span class="c-card-no">${esc(st.no)}</span><span class="c-card-t">${esc(st.title)}</span>${S.prog[st.id] ? `<span class="c-card-done">배움 ${esc(S.prog[st.id])}</span>` : ''}`;
-        b.onclick = () => { if (!canNav()) return; S.step = st.id; S.tab = 'concept'; S.viz = null; S.pr = blankPr(); S.mini = blankMini(); commit(); };
-        grp.appendChild(b);
+  /* ── 아래: 수업 순서 ── */
+  function renderFlow() {
+    const nav = $('#k-flow'); nav.innerHTML = '';
+    const idx = FLOW.findIndex(f => f[0] === S.at);
+    const go = i => { if (!canLead() || i < 0 || i >= FLOW.length) return; S.at = FLOW[i][0]; if (S.at === 'do' && !S.viz) { const t0 = stepById[S.step].tools[0]; if (t0) S.viz = vizSpec(t0); } commit(); };
+    const prev = document.createElement('button'); prev.type = 'button'; prev.className = 'k-btn ghost k-nav'; prev.textContent = '‹ 이전'; prev.disabled = !canLead() || idx === 0; prev.onclick = () => go(idx - 1);
+    const steps = document.createElement('div'); steps.className = 'k-steps';
+    FLOW.forEach(([k, t], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'k-step' + (i === idx ? ' on' : i < idx ? ' past' : ''); b.innerHTML = `<i>${i + 1}</i><span>${t}</span>`; b.disabled = !canLead(); b.onclick = () => go(i); steps.appendChild(b); });
+    const next = document.createElement('button'); next.type = 'button'; next.className = 'k-btn primary k-nav'; next.textContent = '다음 ›'; next.disabled = !canLead() || idx === FLOW.length - 1; next.onclick = () => go(idx + 1);
+    nav.append(prev, steps, next);
+    if (follow()) { prev.hidden = true; next.hidden = true; }
+  }
+  function vizSpec(t) { return { type: t.type, preset: t.preset, params: null, _new: Date.now() }; }
+
+  /* ── 판: 단원 고르기 · 원장 노트 ── */
+  function openSheet(kind) { sheet = sheet === kind ? null : kind; renderSheet(); renderTop(); }
+  function renderSheet() {
+    const el = $('#k-sheet'); el.hidden = !sheet; el.className = 'k-sheet' + (sheet === 'teacher' ? ' k-teacher' : '');
+    if (!sheet) { el.innerHTML = ''; return; }
+    const close = '<button type="button" class="k-btn" data-x>닫기</button>';
+    if (sheet === 'units') {
+      let h = `<div class="k-sheet-head"><h2>어느 단원을 할까요?</h2>${close}</div>`;
+      for (const mo of CLASS.months) {
+        const list = STEPS.filter(s => s.month === mo); if (!list.length) continue;
+        h += `<div class="k-month">${esc(mo === '나중에' ? '나중에 배울 것 (먼저 봐도 돼요)' : mo)}</div><div class="k-units">`;
+        h += list.map(s => `<button type="button" class="k-u${s.id === S.step ? ' on' : ''}${s.later ? ' later' : ''}" data-u="${s.id}"><small>${esc(s.no)}</small><b>${esc(s.title)}</b>${S.prog[s.id] ? `<span class="done">✓ 배움 ${esc(S.prog[s.id])}</span>` : ''}</button>`).join('');
+        h += `</div>`;
       }
-      nav.appendChild(grp);
+      el.innerHTML = h;
+      el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { S.step = b.dataset.u; S.at = 'ask'; S.predict = ''; S.viz = null; S.pr = blankPr(); S.mini = blankMini(); sheet = null; renderSheet(); commit(); });
+    } else {
+      const st = stepById[S.step], t = st.teacher || {};
+      let h = `<div class="k-sheet-head"><h2>원장 노트 · ${esc(st.title)}</h2>${close}</div><p class="k-note">프로젝터에도 보입니다. 다 보면 닫으세요.</p>`;
+      if (t.see) h += `<h3>이 단원에서 볼 것</h3><p>${esc(t.see)}</p>`;
+      if (t.trap && t.trap.length) h += `<h3>걸릴 만한 곳</h3><ul>${t.trap.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      if (t.ask && t.ask.length) h += `<h3>이 순서로 물어보기</h3><ol>${t.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
+      if (t.timing) h += `<h3>진행표</h3><p>${esc(t.timing)}</p>`;
+      if (st.mini) h += `<h3>틀린 말 찾기 정답 <small>${esc(st.mini.when || '')}</small>${st.mini.draft ? '<span class="k-draft">초안</span>' : ''}</h3><ol>${st.mini.cards.map(c => `<li><b>${c.ok ? '맞음' : '틀림'}</b> — ${esc(c.ko)}${c.fix ? ` → ${esc(c.fix)}` : ''}</li>`).join('')}</ol>`;
+      h += `<div class="k-row"><button type="button" class="k-btn" id="k-stamp">${S.prog[st.id] ? '배움 표시 지우기' : '오늘 배운 단원으로 표시'}</button></div>`;
+      el.innerHTML = h;
+      $('#k-stamp').onclick = () => { const p = SYNC.records.progress(); if (p[st.id]) delete p[st.id]; else { const d = new Date(); p[st.id] = `${d.getMonth() + 1}/${d.getDate()}`; } SYNC.records.setProgress(p); S.prog = p; commit(); renderSheet(); };
     }
+    el.querySelector('[data-x]').onclick = () => { sheet = null; renderSheet(); renderTop(); };
   }
-  function renderTabs() {
-    const nav = $('#c-tabs'); nav.innerHTML = '';
-    for (const [k, t] of TABS) {
-      const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.className = 'c-tab' + (S.tab === k ? ' on' : ''); b.textContent = t;
-      b.disabled = !canNav() && S.tab !== k;
-      b.onclick = () => { if (!canNav()) return; S.tab = k; if (k === 'tool' && !S.viz) { const t0 = stepById[S.step].tools[0]; if (t0) S.viz = vizSpec(t0); } commit(); };
-      nav.appendChild(b);
-    }
-  }
-  function vizSpec(t) { return { type: t.type, params: null, preset: t.preset, _new: Date.now() }; }
 
-  /* ── 패널 ── */
+  /* ── 가운데: 한 화면 ── */
   function render(o = {}) {
-    renderTop(); renderPath(); renderTabs(); renderTeacher();
-    const pane = $('#c-pane'), stage = $('#c-stage');
+    renderTop(); renderFlow();
     const st = stepById[S.step];
-    stage.hidden = S.tab !== 'tool'; pane.hidden = S.tab === 'tool';
-    if (S.tab === 'tool') return renderTool(st, o);
-    if (VIZ.getState()) { applying = true; VIZ.dispose(); applying = false; }
-    const keepFocus = o.remote && document.activeElement && pane.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-    if (S.tab === 'concept') pane.innerHTML = conceptHTML(st);
-    else if (S.tab === 'practice') return renderPractice(st, o);
-    else if (S.tab === 'mini') return renderMini(st, o);
-    else if (S.tab === 'terms') pane.innerHTML = termsHTML(st);
-    else if (S.tab === 'notes') pane.innerHTML = notesHTML(st);
-    bindPane(st);
-    if (keepFocus) { const e = pane.querySelector(`[data-k="${keepFocus}"]`); if (e) e.focus(); }
-    typeset(pane);
+    const scr = $('#k-screen'), tool = $('#k-tool');
+    tool.hidden = S.at !== 'do'; scr.hidden = S.at === 'do';
+    if (S.at === 'do') return renderDo(st);
+    if (VIZ.getState()) { applying = true; VIZ.dispose(); applying = false; mountedKey = null; }
+    const focus = o.remote && document.activeElement && scr.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    const html = { ask: askHTML, sum: sumHTML, prob: probHTML, mini: miniHTML, words: wordsHTML, notes: notesHTML }[S.at](st);
+    scr.innerHTML = `<div class="k-wrap">${html}</div>`;
+    ({ ask: bindAsk, prob: bindProb, mini: bindMini, words: bindWords }[S.at] || (() => { }))(st);
+    if (focus) { const e = scr.querySelector(`[data-k="${focus}"]`); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (er) { /* ignore */ } } }
+    if (!o.remote) scr.scrollTop = 0;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([scr]).catch(() => { });
+    if (sheet) renderSheet();
   }
-  function typeset(el) { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([el]).catch(() => { }); }
-  const tex = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const splitQ = q => { const m = String(q || '').match(/^(.*?)\s*\((.*)\)\s*$/); return m ? { en: m[1], ko: m[2] } : { en: '', ko: q }; };
 
-  function conceptHTML(st) {
+  // 1 질문: 답을 배우기 전에 먼저 생각을 적는다
+  function askHTML(st) {
+    const q = splitQ(st.question);
+    return `<div class="k-eyebrow">오늘의 질문</div><h1 class="k-h">${esc(q.ko)}</h1>${q.en ? `<p class="k-en">${esc(q.en)}</p>` : ''}
+      ${st.later ? '<p class="k-note">수업에서는 3월 뒤에 배우는 단원이에요. 먼저 봐도 괜찮아요.</p>' : ''}
+      <div class="k-card"><label class="k-label" for="k-pred">내 생각 먼저 (틀려도 괜찮아요)</label><textarea class="k-text" id="k-pred" data-k="pred" placeholder="왜 그럴까? 한두 줄로" ${canAnswer() ? '' : 'readonly'}>${esc(S.predict)}</textarea></div>`;
+  }
+  function bindAsk() { const t = $('#k-pred'); if (t) t.oninput = () => { S.predict = t.value; commit({ quiet: true, debounce: true }); }; }
+
+  // 3 정리: 교과서 핵심을 번호 카드로
+  function sumHTML(st) {
     const l = lessonById[st.lesson];
-    let h = `<div class="c-q"><div class="c-eyebrow">오늘의 질문</div><div class="c-q-t">${esc(st.question || '')}</div></div>`;
-    if (st.later) h += `<p class="c-note">수업 진도로는 3월 뒤에 배우는 단원이에요. 먼저 봐도 괜찮아요.</p>`;
-    if (l) {
-      h += `<div class="c-keys"><div class="c-eyebrow">${esc(l.grade)} · ${esc(l.unit)} — ${esc(l.title)}</div>${l.intro ? `<p>${tex(l.intro)}</p>` : ''}<ul>${(l.keys || []).map(k => `<li>${tex(k)}</li>`).join('')}</ul></div>`;
-    }
-    if (st.frame) h += `<div class="c-frame"><div class="c-eyebrow">오늘의 영어 문장 틀</div><div class="c-frame-t">${esc(st.frame)}</div></div>`;
-    if (l) h += `<p class="c-more"><a href="tutor.html#${esc(l.id)}" target="_blank" rel="noopener">수학 3D 튜터에서 자세히 보기 ↗</a></p>`;
-    return h;
-  }
-  function termsHTML(st) {
-    if (!st.terms || !st.terms.length) return '<p class="c-note">이 단원에는 아직 용어 카드가 없어요.</p>';
-    return `<div class="c-row"><button type="button" class="c-btn" data-act="terms-hide">${S.termsHide ? '한국어 보이기' : '한국어 가리기'}</button></div><div class="c-terms">${st.terms.map(([en, ko]) => `<button type="button" class="c-term"><span class="en">${esc(en)}</span><span class="ko${S.termsHide ? ' hid' : ''}">${esc(ko)}</span></button>`).join('')}</div>`;
-  }
-  function notesHTML(st) {
-    const log = SYNC.records.all().filter(a => a.ok === false);
-    const here = log.filter(a => a.step === st.id), rest = log.filter(a => a.step !== st.id);
-    const row = a => `<li><div class="c-n-q">${esc(a.q)}</div><div class="c-n-a">내 답 <b>${esc(a.ans || '(빈칸)')}</b> · 맞는 답 <b>${esc(a.right || '')}</b>${a.why ? ` · 까닭: ${esc(a.why)}` : ''}</div>${a.work ? `<div class="c-n-w">풀이: ${esc(a.work)}</div>` : ''}</li>`;
-    if (!log.length) return '<p class="c-note">아직 틀린 문제가 없어요. 연습에서 틀린 문제는 여기에 모여요.</p>';
-    return `<h3>이 단원 (${here.length})</h3><ul class="c-notes">${here.slice(-20).reverse().map(row).join('') || '<li class="c-note">없음</li>'}</ul>${rest.length ? `<h3>다른 단원 (${rest.length})</h3><ul class="c-notes">${rest.slice(-20).reverse().map(row).join('')}</ul>` : ''}`;
-  }
-  function bindPane() {
-    const pane = $('#c-pane');
-    const th = pane.querySelector('[data-act="terms-hide"]'); if (th) th.onclick = () => { S.termsHide = !S.termsHide; commit(); };
-    pane.querySelectorAll('.c-term').forEach(b => b.onclick = () => { const k = b.querySelector('.ko'); if (S.termsHide) k.classList.toggle('hid'); });
+    if (!l) return '<p class="k-note">정리할 내용이 아직 없어요.</p>';
+    const keys = (st.sum || l.keys || []).map(k => esc(k).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
+    return `<div class="k-eyebrow">${esc(l.unit)} · 꼭 알아 둘 것</div><h1 class="k-h">${esc(st.title)}</h1><ol class="k-keys">${keys.map(k => `<li><div>${k}</div></li>`).join('')}</ol>
+      ${isBoard ? `<div class="k-row"><a class="k-btn ghost" href="tutor.html#${esc(l.id)}" target="_blank" rel="noopener">교과서식 자세한 설명 열기 ↗</a></div>` : ''}`;
   }
 
-  /* ── 도구 ── */
-  function renderTool(st, o) {
-    const btns = $('#c-toolbtns'); btns.innerHTML = '';
-    if (!st.tools.length) btns.innerHTML = '<span class="c-note">이 단원은 도구 없이 연필로 해요.</span>';
-    for (const t of st.tools) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'c-btn' + (S.viz && S.viz.type === t.type && S.viz.preset === t.preset ? ' on' : ''); b.textContent = t.label;
-      b.disabled = follow() && !isBoard;
-      b.onclick = () => { S.viz = vizSpec(t); commit(); };
-      btns.appendChild(b);
-    }
-    applyViz();
-  }
+  // 2 해 보기: 조작 도구
   let mountedKey = null;
-  function applyViz() {
+  function renderDo(st) {
+    const pick = $('#k-toolpick'); pick.innerHTML = '';
+    if (!st.tools.length) pick.innerHTML = '<span class="k-note">이 단원은 연필로 해요.</span>';
+    for (const t of st.tools) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'k-btn' + (S.viz && S.viz.type === t.type && S.viz.preset === t.preset ? ' on' : ''); b.textContent = t.label;
+      b.disabled = !canLead(); b.onclick = () => { S.viz = vizSpec(t); commit(); };
+      pick.appendChild(b);
+    }
     if (!S.viz) { if (VIZ.getState()) { applying = true; VIZ.dispose(); applying = false; } mountedKey = null; return; }
-    const key = S.viz.type + ':' + (S.viz.preset || '') + ':' + (S.viz._new || '');
+    const key = S.viz.type + ':' + S.viz.preset + ':' + S.viz._new;
     applying = true;
     try {
       if (mountedKey !== key || !VIZ.getState()) {
         VIZ.mount($('#viz'), $('#viz-hud'), $('#viz-controls'), { type: S.viz.type, preset: S.viz.preset, params: S.viz.params || undefined });
-        mountedKey = key;
-        if (!S.viz.params) { const g = VIZ.getState(); S.viz.params = g ? g.params : null; }
+        mountedKey = key; if (!S.viz.params) { const g = VIZ.getState(); S.viz.params = g ? g.params : null; }
       } else if (S.viz.params) {
-        const cur = VIZ.getState();
-        if (!cur || JSON.stringify(cur.params) !== JSON.stringify(S.viz.params)) VIZ.setParams(S.viz.type, S.viz.params);
+        const cur = VIZ.getState(); if (!cur || JSON.stringify(cur.params) !== JSON.stringify(S.viz.params)) VIZ.setParams(S.viz.type, S.viz.params);
       }
     } finally { applying = false; }
   }
   VIZ.onChange(state => {
-    if (applying || !state || !S.viz || S.tab !== 'tool') return;
+    if (applying || !state || !S.viz || S.at !== 'do') return;
     if (JSON.stringify(state.params) === JSON.stringify(S.viz.params)) return;
-    S.viz.params = state.params; commit({ noRender: true });
+    S.viz.params = state.params; commit({ quiet: true });
   });
 
-  /* ── 연습 ── */
-  function mastery(gen) { const a = SYNC.records.all().filter(x => x.gen === gen).slice(-3); return a.filter(x => x.ok).length; }
-  function newQ(gen) { S.pr = blankPr(); S.pr.gen = gen; S.pr.seed = Math.floor(Math.random() * 1e9); commit(); }
-  function renderPractice(st, o) {
-    const pane = $('#c-pane');
-    const active = document.activeElement; const focusK = o.remote && active && pane.contains(active) ? active.dataset.k : null;
-    const canPick = isBoard || !follow();
-    if (!st.practice.length) { pane.innerHTML = '<p class="c-note">이 단원은 아직 연습 문제가 없어요.</p>'; return; }
-    if (!S.pr.gen) { S.pr.gen = st.practice[0]; S.pr.seed = S.pr.seed || [...st.id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7); }  // 두 기기가 같은 첫 문제
-    let h = `<div class="c-gens">${st.practice.map(g => { const G = PRACTICE.G[g]; const k = mastery(g); return `<button type="button" class="c-gen${S.pr.gen === g ? ' on' : ''}" data-gen="${g}" ${canPick ? '' : 'disabled'}>${esc(G.name)} <span class="dots">${'●'.repeat(k)}${'○'.repeat(3 - k)}</span></button>`; }).join('')}</div>`;
-    const item = PRACTICE.make(S.pr.gen, S.pr.seed);
-    const canAnswer = !isBoard || !connected() || !peerSeen;   // 학생이 들어와 있으면 원장은 보기만
-    h += `<div class="c-prob"><div class="c-prob-q">${esc(item.q)}</div>`;
-    if (item.type === 'choice') h += `<div class="c-choices">${item.choices.map(c => `<button type="button" class="c-choice${S.pr.ans === c ? ' on' : ''}" data-choice="${esc(c)}" ${canAnswer && !S.pr.checked ? '' : 'disabled'}>${esc(c)}</button>`).join('')}</div>`;
-    else h += `<label class="c-ans">답 <input data-k="ans" value="${esc(S.pr.ans)}" inputmode="${item.type === 'lin' || item.type === 'factor' || item.type === 'power' ? 'text' : 'numeric'}" autocomplete="off" ${canAnswer && !S.pr.checked ? '' : 'readonly'} placeholder="${esc(item.hint)}"></label>`;
-    h += `<label class="c-work">풀이 (한두 줄) <textarea data-k="work" rows="2" ${canAnswer ? '' : 'readonly'} placeholder="어떻게 생각했는지 한 줄이라도">${esc(S.pr.work)}</textarea></label>`;
-    h += `<div class="c-row">`;
-    if (!S.pr.checked && canAnswer) h += `<button type="button" class="c-btn primary" data-act="check">확인</button>`;
-    if (isBoard || !follow()) h += `<button type="button" class="c-btn" data-act="reveal">${S.pr.reveal ? '풀이 닫기' : '풀이 보기'}</button><button type="button" class="c-btn" data-act="next">다음 문제</button>`;
-    h += `</div>`;
-    if (S.pr.checked) {
-      h += S.pr.ok ? `<div class="c-fb ok">맞았어요.${S.pr.work ? '' : ' 다음엔 풀이도 한 줄 써 볼까요?'}</div>` : `<div class="c-fb bad">다시 보자. 왜 틀렸을까? 하나 골라요.<div class="c-whys">${['계산 실수', '부호', '개념', '문제를 잘못 읽음'].map(w => `<button type="button" class="c-why${S.pr.why === w ? ' on' : ''}" data-why="${w}" ${canAnswer ? '' : 'disabled'}>${w}</button>`).join('')}</div></div>`;
+  // 4 문제: 한 문제씩, 힌트는 한 줄씩, 틀리면 까닭 고르기
+  function todayCount() { const d = new Date().toDateString(); return SYNC.records.all().filter(a => new Date(a.at).toDateString() === d).length; }
+  function probHTML(st) {
+    if (!st.practice.length) return '<p class="k-note">이 단원은 아직 문제가 없어요.</p>';
+    if (!S.pr.gen) { S.pr.gen = st.practice[0]; S.pr.seed = [...st.id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7); }
+    const it = PRACTICE.make(S.pr.gen, S.pr.seed); probHTML.item = it;
+    const ca = canAnswer(), locked = S.pr.checked;
+    let h = `<div class="k-kinds">${st.practice.map(g => `<button type="button" class="k-kind${S.pr.gen === g ? ' on' : ''}" data-gen="${g}" ${canLead() ? '' : 'disabled'}>${esc(PRACTICE.G[g].name)}</button>`).join('')}</div>`;
+    h += `<div class="k-card"><div class="k-eyebrow">문제 <span class="k-count">· 오늘 ${todayCount()}개 풀었어요</span></div><p class="k-prob">${esc(it.q)}</p>`;
+    if (it.type === 'choice') h += `<div class="k-choices">${it.choices.map(c => `<button type="button" class="k-choice${S.pr.ans === c ? ' on' : ''}" data-c="${esc(c)}" ${ca && !locked ? '' : 'disabled'}>${esc(c)}</button>`).join('')}</div>`;
+    else {
+      const numeric = ['int', 'list', 'pair', 'frac'].includes(it.type);
+      h += `<div class="k-ansrow"><input class="k-input" data-k="ans" value="${esc(S.pr.ans)}" inputmode="${numeric ? 'numeric' : 'text'}" autocomplete="off" placeholder="${esc(it.hint)}" ${ca && !locked ? '' : 'readonly'}>${numeric && ca && !locked ? '<button type="button" class="k-btn k-sign" data-sign title="음수 부호 넣기·빼기">−</button>' : ''}</div>`;
     }
-    if (S.pr.reveal || (S.pr.checked && !S.pr.ok && S.pr.why)) h += `<div class="c-sol"><div class="c-eyebrow">풀이</div><ol>${item.sol.map(s => `<li>${esc(s)}</li>`).join('')}</ol><div>답: <b>${esc(answerText(item))}</b></div></div>`;
+    if (locked) {
+      if (S.pr.ok) h += `<div class="k-fb ok">맞았어요. ${S.pr.work ? '생각한 과정도 잘 적었어요.' : '다음엔 어떻게 생각했는지도 한 줄 써 봐요.'}</div>`;
+      else h += `<div class="k-fb bad">내 답 「${esc(minus(S.pr.ans))}」은(는) 맞는 답과 달라요. 어디서 달라졌을까? 하나 골라 봐요.<div class="k-whys">${WHY.map(w => `<button type="button" class="k-why${S.pr.why === w ? ' on' : ''}" data-why="${w}" ${ca ? '' : 'disabled'}>${w}</button>`).join('')}</div></div>`;
+    }
+    const showAll = locked && (S.pr.ok || S.pr.why);
+    const n = showAll ? it.sol.length : S.pr.hint;
+    if (n) h += `<div class="k-hints">${it.sol.slice(0, n).map((s, i) => `<div class="k-hint"><b>${showAll ? '풀이' : '힌트'} ${i + 1}</b>${esc(s)}</div>`).join('')}${showAll ? `<div class="k-hint"><b>답</b>${esc(answerText(it))}</div>` : ''}</div>`;
+    h += `<div style="margin-top:16px"><label class="k-label">어떻게 생각했나요? (한 줄)</label><textarea class="k-text" data-k="work" rows="2" style="min-height:72px" ${ca ? '' : 'readonly'} placeholder="예: 2로 먼저 나눴다">${esc(S.pr.work)}</textarea></div>`;
+    h += `<div class="k-row">`;
+    if (!locked && ca) h += `<button type="button" class="k-btn primary big" data-act="check">확인</button>`;
+    if (!locked && S.pr.hint < it.sol.length) h += `<button type="button" class="k-btn" data-act="hint">힌트 ${S.pr.hint ? '한 줄 더' : '보기'}</button>`;
+    if (canLead() && (locked || isBoard)) h += `<button type="button" class="k-btn${locked ? ' primary big' : ''}" data-act="next">다음 문제</button>`;
     h += `</div>`;
-    pane.innerHTML = h;
-    pane.querySelectorAll('.c-gen').forEach(b => b.onclick = () => newQ(b.dataset.gen));
-    pane.querySelectorAll('.c-choice').forEach(b => b.onclick = () => { S.pr.ans = b.dataset.choice; commit(); });
-    const ans = pane.querySelector('[data-k="ans"]'); if (ans) { ans.oninput = () => { S.pr.ans = ans.value; commit({ noRender: true, debounce: true }); }; ans.onkeydown = e => { if (e.key === 'Enter') doCheck(item); }; }
-    const work = pane.querySelector('[data-k="work"]'); if (work) work.oninput = () => { S.pr.work = work.value; commit({ noRender: true, debounce: true }); };
-    const c = pane.querySelector('[data-act="check"]'); if (c) c.onclick = () => doCheck(item);
-    const rv = pane.querySelector('[data-act="reveal"]'); if (rv) rv.onclick = () => { S.pr.reveal = !S.pr.reveal; commit(); };
-    const nx = pane.querySelector('[data-act="next"]'); if (nx) nx.onclick = () => newQ(S.pr.gen);
-    pane.querySelectorAll('.c-why').forEach(b => b.onclick = () => { S.pr.why = b.dataset.why; record(item); commit(); });
-    if (focusK) { const e = pane.querySelector(`[data-k="${focusK}"]`); if (e) { e.focus(); const v = e.value; try { e.setSelectionRange(v.length, v.length); } catch (er) { /* ignore */ } } }
+    return h + `</div>`;
   }
-  function answerText(item) {
-    const a = item.ans, m = v => v < 0 ? '−' + (-v) : String(v);
-    if (item.type === 'list') return a.map(m).join(', ');
-    if (item.type === 'pair') return `(${m(a[0])}, ${m(a[1])})`;
-    if (item.type === 'frac') return a[1] === 1 ? m(a[0]) : `${a[0] < 0 ? '−' : ''}${Math.abs(a[0])}/${a[1]}`;
-    if (item.type === 'lin') { const [p, q] = a; let s = p ? (p === 1 ? '' : p === -1 ? '−' : m(p)) + 'x' : ''; if (q) s += s ? (q > 0 ? ' + ' : ' − ') + Math.abs(q) : m(q); return s || '0'; }
-    if (item.type === 'factor') { const c = {}; a.forEach(x => c[x] = (c[x] || 0) + 1); return Object.keys(c).map(p => c[p] > 1 ? `${p}^${c[p]}` : p).join(' × '); }
-    if (item.type === 'power') return `${a[0]}^${a[1]}`;
-    return m(a);
+  function bindProb(st) {
+    const scr = $('#k-screen'), it = probHTML.item;
+    scr.querySelectorAll('[data-gen]').forEach(b => b.onclick = () => newQ(b.dataset.gen));
+    scr.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { S.pr.ans = b.dataset.c; commit(); });
+    const ans = scr.querySelector('[data-k="ans"]');
+    if (ans) { ans.oninput = () => { S.pr.ans = ans.value; commit({ quiet: true, debounce: true }); }; ans.onkeydown = e => { if (e.key === 'Enter') check(it); }; }
+    const sg = scr.querySelector('[data-sign]'); if (sg) sg.onclick = () => { const v = String(S.pr.ans).trim(); S.pr.ans = /^[-−]/.test(v) ? v.replace(/^[-−]\s*/, '') : '−' + v; commit(); const e = $('#k-screen [data-k="ans"]'); if (e) e.focus(); };
+    const work = scr.querySelector('[data-k="work"]'); if (work) work.oninput = () => { S.pr.work = work.value; commit({ quiet: true, debounce: true }); };
+    const act = (k, fn) => { const b = scr.querySelector(`[data-act="${k}"]`); if (b) b.onclick = fn; };
+    act('check', () => check(it)); act('hint', () => { S.pr.hint++; commit(); }); act('next', () => newQ(S.pr.gen));
+    scr.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { S.pr.why = b.dataset.why; record(it); commit(); });
   }
-  function record(item) {
-    const a = { id: S.pr.seed + '-' + S.pr.gen, step: S.step, gen: S.pr.gen, q: item.q, ans: S.pr.ans, right: answerText(item), work: S.pr.work, ok: S.pr.ok, why: S.pr.why, at: Date.now() };
+  function newQ(gen) { S.pr = blankPr(); S.pr.gen = gen; S.pr.seed = Math.floor(Math.random() * 1e9); commit(); }
+  function check(it) {
+    if (S.pr.checked) return;
+    if (!String(S.pr.ans).trim()) { const e = $('#k-screen [data-k="ans"]'); if (e) e.focus(); return; }
+    S.pr.checked = true; S.pr.ok = PRACTICE.check(it.type, it.ans, S.pr.ans); record(it); commit();
+  }
+  function answerText(it) {
+    const a = it.ans, m = v => v < 0 ? '−' + (-v) : String(v);
+    if (it.type === 'list') return a.map(m).join(', ');
+    if (it.type === 'pair') return `(${m(a[0])}, ${m(a[1])})`;
+    if (it.type === 'frac') return a[1] === 1 ? m(a[0]) : `${a[0] < 0 ? '−' : ''}${Math.abs(a[0])}/${a[1]}`;
+    if (it.type === 'lin') { const [p, q] = a; let s = p ? (p === 1 ? '' : p === -1 ? '−' : m(p)) + 'x' : ''; if (q) s += s ? (q > 0 ? ' + ' : ' − ') + Math.abs(q) : m(q); return s || '0'; }
+    if (it.type === 'factor') { const c = {}; a.forEach(x => c[x] = (c[x] || 0) + 1); const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'; return Object.keys(c).map(p => c[p] > 1 ? p + String(c[p]).split('').map(d => SUP[+d]).join('') : p).join(' × '); }
+    if (it.type === 'power') { const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'; return a[0] + String(a[1]).split('').map(d => SUP[+d]).join(''); }
+    return typeof a === 'number' ? m(a) : String(a);
+  }
+  function record(it) {
+    const a = { id: S.pr.seed + '-' + S.pr.gen, step: S.step, gen: S.pr.gen, q: it.q, ans: S.pr.ans, right: answerText(it), work: S.pr.work, ok: S.pr.ok, why: S.pr.why, at: Date.now() };
     SYNC.records.add(a); if (link) link.send({ t: 'att', a });
   }
-  function doCheck(item) {
-    if (S.pr.checked) return;
-    if (!String(S.pr.ans).trim()) { const e = $('#c-pane [data-k="ans"]'); if (e) e.focus(); return; }
-    S.pr.checked = true; S.pr.ok = PRACTICE.check(item.type, item.ans, S.pr.ans);
-    record(item); commit();
-  }
 
-  /* ── Mini ── */
-  function renderMini(st, o) {
-    const pane = $('#c-pane');
-    const active = document.activeElement; const focusK = o.remote && active && pane.contains(active) ? active.dataset.k : null;
-    if (!st.mini) { pane.innerHTML = '<p class="c-note">이 단원에는 Mini 카드가 없어요.</p>'; return; }
-    const canAnswer = !isBoard || !connected() || !peerSeen;
-    let h = `<p class="c-note">Mini 는 틀릴 수 있어요. 몇 개가 틀렸는지는 알려 주지 않아요. 틀린 문장은 고쳐 써요. (I disagree because ___.)</p><div class="c-minis">`;
+  // 5 틀린 말 찾기 (Mini 카드)
+  function miniHTML(st) {
+    if (!st.mini) return '<p class="k-note">이 단원에는 틀린 말 찾기가 없어요.</p>';
+    const ca = canAnswer();
+    let h = `<div class="k-eyebrow">틀린 말 찾기</div><h1 class="k-h">미니가 한 말, 다 맞을까?</h1><p class="k-en">틀린 말이 있으면 찾아서 고쳐 써요. 몇 개가 틀렸는지는 비밀이에요.</p><div class="k-minis">`;
     st.mini.cards.forEach((c, i) => {
       const pk = S.mini.picks[i];
-      h += `<div class="c-mini${S.mini.reveal ? (c.ok ? ' t' : ' f') : ''}"><div class="c-mini-en">“${esc(c.en)}”</div><div class="c-mini-ko">${esc(c.ko)}</div><div class="c-row">${[['t', '맞다'], ['f', '틀리다']].map(([v, t]) => `<button type="button" class="c-btn${pk === v ? ' on' : ''}" data-pick="${i}:${v}" ${canAnswer ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
-      if (pk === 'f') h += `<label class="c-work">고쳐 쓰기 <textarea data-k="fix${i}" rows="2" ${canAnswer ? '' : 'readonly'}>${esc(S.mini.fixes[i])}</textarea></label>`;
-      if (S.mini.reveal) h += `<div class="c-fb ${c.ok ? 'ok' : 'bad'}">${c.ok ? '맞는 문장' : '틀린 문장 → ' + esc(c.fix || '')}${pk ? (((pk === 't') === c.ok) ? ' · 잘 잡았어요' : ' · 다시 보기') : ''}</div>`;
+      h += `<div class="k-mini${S.mini.reveal ? (c.ok ? ' t' : ' f') : ''}"><div class="k-who"><i>미니</i>${i + 1}번 말</div><div class="k-mini-ko">“${esc(c.ko)}”</div><div class="k-mini-en">${esc(c.en)}</div>
+        <div class="k-row">${[['t', '맞는 말'], ['f', '틀린 말']].map(([v, t]) => `<button type="button" class="k-btn${pk === v ? ' on' : ''}" data-pick="${i}:${v}" ${ca ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
+      if (pk === 'f') h += `<div style="margin-top:12px"><label class="k-label">바르게 고쳐 쓰기 (I disagree because …)</label><textarea class="k-text" data-k="fix${i}" style="min-height:72px" ${ca ? '' : 'readonly'}>${esc(S.mini.fixes[i])}</textarea></div>`;
+      if (S.mini.reveal) h += `<div class="k-fb ${c.ok ? 'ok' : 'bad'}">${c.ok ? '맞는 말이에요.' : '틀린 말이에요. → ' + esc(c.fix || '')}${pk ? (((pk === 't') === c.ok) ? ' 잘 찾았어요.' : ' 다시 같이 봐요.') : ''}</div>`;
       h += `</div>`;
     });
     h += `</div>`;
-    if (isBoard || !follow()) h += `<div class="c-row"><button type="button" class="c-btn primary" data-act="mini-reveal">${S.mini.reveal ? '정답 가리기' : '정답 공개'}</button><button type="button" class="c-btn" data-act="mini-reset">다시</button></div>`;
-    pane.innerHTML = h;
-    pane.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const [i, v] = b.dataset.pick.split(':'); S.mini.picks[+i] = S.mini.picks[+i] === v ? null : v; commit(); });
-    pane.querySelectorAll('textarea[data-k^="fix"]').forEach(t => t.oninput = () => { S.mini.fixes[+t.dataset.k.slice(3)] = t.value; commit({ noRender: true, debounce: true }); });
-    const rv = pane.querySelector('[data-act="mini-reveal"]'); if (rv) rv.onclick = () => { S.mini.reveal = !S.mini.reveal; commit(); };
-    const rs = pane.querySelector('[data-act="mini-reset"]'); if (rs) rs.onclick = () => { S.mini = blankMini(); commit(); };
-    if (focusK) { const e = pane.querySelector(`[data-k="${focusK}"]`); if (e) e.focus(); }
+    if (canLead()) h += `<div class="k-row"><button type="button" class="k-btn primary big" data-act="reveal">${S.mini.reveal ? '정답 가리기' : '정답 보기'}</button><button type="button" class="k-btn ghost" data-act="reset">처음부터</button></div>`;
+    return h;
+  }
+  function bindMini() {
+    const scr = $('#k-screen');
+    scr.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const [i, v] = b.dataset.pick.split(':'); S.mini.picks[+i] = S.mini.picks[+i] === v ? null : v; commit(); });
+    scr.querySelectorAll('textarea[data-k^="fix"]').forEach(t => t.oninput = () => { S.mini.fixes[+t.dataset.k.slice(3)] = t.value; commit({ quiet: true, debounce: true }); });
+    const rv = scr.querySelector('[data-act="reveal"]'); if (rv) rv.onclick = () => { S.mini.reveal = !S.mini.reveal; commit(); };
+    const rs = scr.querySelector('[data-act="reset"]'); if (rs) rs.onclick = () => { S.mini = blankMini(); commit(); };
   }
 
-  /* ── 원장 노트 (보드에서만, 켤 때만) ── */
-  function renderTeacher() {
-    const box = $('#c-teacher'); box.hidden = !(isBoard && teacherOpen); if (box.hidden) { box.innerHTML = ''; return; }
-    const st = stepById[S.step], t = st.teacher || {};
-    let h = `<div class="c-t-head">원장 노트 <small>프로젝터에 보이는 중</small></div><h4>${esc(st.title)} <small>${esc(st.month)} ${esc(st.no)}${st.date ? ' · ' + esc(st.date) : ''}</small></h4>`;
-    if (t.see) h += `<p><b>볼 것</b> ${esc(t.see)}</p>`;
-    if (t.trap && t.trap.length) h += `<p><b>걸릴 만한 곳</b></p><ul>${t.trap.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    if (t.ask && t.ask.length) h += `<p><b>질문 순서</b></p><ol>${t.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
-    if (t.timing) h += `<p><b>진행표</b> ${esc(t.timing)}</p>`;
-    if (st.mini) h += `<p><b>Mini 정답</b> (${esc(st.mini.when || '')})${st.mini.draft ? ' <span class="c-draft">초안 · 원장 확인 전</span>' : ''}</p><ol>${st.mini.cards.map(c => `<li>${c.ok ? '맞음' : '틀림'} — ${esc(c.en)}</li>`).join('')}</ol>`;
-    h += `<div class="c-row"><button type="button" class="c-btn" id="c-stamp">${S.prog[st.id] ? '배움 표시 지우기' : '오늘 배움 표시'}</button></div>`;
-    box.innerHTML = h;
-    $('#c-stamp').onclick = () => { const p = SYNC.records.progress(); if (p[st.id]) delete p[st.id]; else { const d = new Date(); p[st.id] = `${d.getMonth() + 1}/${d.getDate()}`; } SYNC.records.setProgress(p); S.prog = p; commit(); };
+  // 6 단어와 오늘의 영어 문장
+  function wordsHTML(st) {
+    let h = `<div class="k-eyebrow">단어</div><h1 class="k-h">오늘의 말 ${st.terms.length}개</h1>`;
+    if (st.terms.length) h += `<div class="k-row" style="margin:0 0 14px">${canLead() ? `<button type="button" class="k-btn" data-act="hide">${S.hideKo ? '한국어 보이기' : '한국어 가리고 맞혀 보기'}</button>` : ''}</div><div class="k-words">${st.terms.map(([en, ko]) => `<button type="button" class="k-word"><span class="ko${S.hideKo ? ' hid' : ''}">${esc(ko)}</span><span class="en">${esc(en)}</span></button>`).join('')}</div>`;
+    if (st.frame) h += `<div class="k-card" style="margin-top:18px"><div class="k-eyebrow">오늘의 영어 문장</div><div class="k-frame">${esc(st.frame)}</div><p class="k-note">빈칸을 채워 공책에 한 문장 써요.</p></div>`;
+    return h;
+  }
+  function bindWords() {
+    const scr = $('#k-screen');
+    const hb = scr.querySelector('[data-act="hide"]'); if (hb) hb.onclick = () => { S.hideKo = !S.hideKo; commit(); };
+    scr.querySelectorAll('.k-word').forEach(b => b.onclick = () => { if (S.hideKo) b.querySelector('.ko').classList.toggle('hid'); });
+  }
+
+  // 7 오답 노트
+  function notesHTML(st) {
+    const log = SYNC.records.all().filter(a => a.ok === false);
+    if (!log.length) return `<div class="k-eyebrow">오답 노트</div><h1 class="k-h">아직 비어 있어요</h1><p class="k-en">문제에서 틀린 것은 여기에 모여요. 다시 보면 실력이 돼요.</p>`;
+    const row = a => `<li><div class="q">${esc(a.q)}</div><div class="a">내 답 <b>${esc(minus(a.ans || '(빈칸)'))}</b> · 맞는 답 <b>${esc(a.right || '')}</b>${a.why ? ` · 까닭: ${esc(a.why)}` : ''}</div>${a.work ? `<div class="a">내 생각: ${esc(a.work)}</div>` : ''}</li>`;
+    const here = log.filter(a => a.step === st.id), rest = log.filter(a => a.step !== st.id);
+    return `<div class="k-eyebrow">오답 노트</div><h1 class="k-h">다시 볼 문제 ${log.length}개</h1>${here.length ? `<h3>이 단원</h3><ul class="k-notes">${here.slice(-15).reverse().map(row).join('')}</ul>` : ''}${rest.length ? `<h3>다른 단원</h3><ul class="k-notes">${rest.slice(-15).reverse().map(row).join('')}</ul>` : ''}`;
   }
 
   /* ── 시작 ── */
+  $('#k-unit').onclick = () => { if (canLead()) openSheet('units'); };
   if (!ROLE) {
-    document.body.classList.add('pick');
-    $('#c-pane').innerHTML = `<div class="c-pickrole"><h1>수학 수업판</h1><p>이 기기는 누가 쓰나요?</p><div class="c-row"><a class="c-btn primary big" href="?role=board">원장 (프로젝터 iPad)</a><a class="c-btn big" href="?role=student">학생 (태블릿)</a></div></div>`;
-    $('#c-path').hidden = true; $('#c-tabs').hidden = true;
+    $('#app').innerHTML = `<div class="k-pick"><h1>오늘의 수학</h1><p class="k-en">이 기기는 누가 쓰나요?</p><div class="k-row"><a class="k-btn primary big" href="?role=board">선생님 (프로젝터 iPad)</a><a class="k-btn big" href="?role=student">학생 (태블릿)</a></div></div>`;
     return;
   }
   render();

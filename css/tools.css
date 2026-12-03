@@ -1,0 +1,114 @@
+/* 예비중1 조작 도구 (tools-m1.js) — 밝은 종이 화면, 큰 숫자, 손가락 크기
+   색의 뜻은 고정: 파랑 = 고른 것·양(+) 타일, 노랑 = 양(+) 돌·1, 빨강 = 음(−), 초록 = 소수·맞음, 회색 = 지운 것 */
+.tool {
+  --t-bg: #FFFFFF; --t-paper: #FAF8F3; --t-ink: #1F2328; --t-ink2: #5B6470; --t-line: #E2DED3; --t-soft: #F1EEE6;
+  --t-blue: #2563EB; --t-blue-soft: #DBE7FE; --t-yellow: #F2B705; --t-yellow-soft: #FDF1C7; --t-red: #E5484D; --t-red-soft: #FDE2E3;
+  --t-green: #16A34A; --t-green-soft: #DCF5E3; --t-gray: #A8ADB5;
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; overflow: auto;
+  background: var(--t-bg); color: var(--t-ink);
+  font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; font-size: 18px; line-height: 1.5; word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+}
+.tool * { box-sizing: border-box; }
+.tool-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.tool-tag { font-size: 14px; font-weight: 700; color: var(--t-ink2); background: var(--t-soft); padding: 4px 10px; border-radius: 999px; }
+.tool-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tool-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.tool-foot { display: flex; flex-direction: column; gap: 8px; }
+.tool .seg { display: inline-flex; border: 1.5px solid var(--t-line); border-radius: 12px; overflow: hidden; background: var(--t-bg); }
+.tool .seg button { min-height: 48px; padding: 0 16px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 600; color: var(--t-ink2); }
+.tool .seg button + button { border-left: 1.5px solid var(--t-line); }
+.tool .seg button.on { background: var(--t-blue); color: #fff; }
+.tl-row { display: flex; align-items: center; gap: 10px; }
+.tl-wrap { flex-wrap: wrap; }
+.tl-lab { color: var(--t-ink2); font-size: 18px; }
+.tl-lab.dim { font-size: 16px; }
+.tl-say { font-size: 22px; font-weight: 600; color: var(--t-ink); }
+.tl-say.ok { color: var(--t-green); } .tl-say.bad { color: var(--t-red); }
+.tl-badge { display: inline-block; background: var(--t-green-soft); color: #0F5B2B; border-radius: 12px; padding: 8px 14px; font-size: 19px; font-weight: 600; }
+.tl-badge.bad { background: var(--t-red-soft); color: #8A1C21; }
+.tl-badge.dim { background: var(--t-soft); color: var(--t-ink2); font-weight: 500; }
+.tl-btn { min-height: 52px; min-width: 52px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--t-line); background: var(--t-bg); color: var(--t-ink); font: inherit; font-size: 18px; font-weight: 700; touch-action: manipulation; }
+.tl-btn.sm { min-height: 48px; font-size: 16px; font-weight: 600; }
+.tl-btn.on { background: var(--t-blue-soft); border-color: var(--t-blue); color: var(--t-blue); }
+.tl-btn.primary { background: var(--t-blue); color: #fff; border-color: transparent; }
+.tl-btn:active { transform: translateY(1px); }
+.tl-num { display: inline-flex; align-items: center; gap: 6px; }
+.tl-num-lab { color: var(--t-ink2); font-size: 17px; font-weight: 600; margin-right: 2px; }
+.tl-input { width: 92px; min-height: 52px; border-radius: 14px; border: 2px solid var(--t-line); background: var(--t-paper); color: var(--t-ink); text-align: center; font: inherit; font-size: 24px; font-weight: 700; }
+.tl-input:focus { outline: none; border-color: var(--t-blue); background: #fff; }
+.tl-input.wide { width: 150px; }
+.tl-field { display: inline-flex; flex-direction: column; gap: 4px; }
+/* T01 직사각형 배열 */
+.tl-chip { min-width: 52px; min-height: 52px; border-radius: 14px; border: 1.5px solid var(--t-line); background: var(--t-bg); font: inherit; font-size: 20px; font-weight: 700; color: var(--t-ink); touch-action: manipulation; }
+.tl-chip.ok { border-color: var(--t-green); background: var(--t-green-soft); color: #0F5B2B; }
+.tl-chip.on { background: var(--t-blue); border-color: var(--t-blue); color: #fff; }
+.tl-tiles { display: grid; gap: 4px; justify-content: start; padding: 10px; background: var(--t-paper); border-radius: 14px; align-self: flex-start; }
+.tl-tile { background: var(--t-blue); border-radius: 5px; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15); }
+.tl-tile.bad { background: var(--t-red); }
+/* T02 소수 체 */
+.tl-sieve { display: grid; grid-template-columns: repeat(10, minmax(44px, 1fr)); gap: 6px; max-width: 720px; }
+.sv { min-height: 52px; border-radius: 12px; border: 1.5px solid var(--t-line); background: var(--t-bg); color: var(--t-ink); font: inherit; font-size: 21px; font-weight: 700; touch-action: manipulation; }
+.sv.x { color: var(--t-gray); background: var(--t-soft); text-decoration: line-through; text-decoration-thickness: 2px; border-color: transparent; font-weight: 500; }
+.sv.circ { border: 3px solid var(--t-green); background: var(--t-green-soft); color: #0F5B2B; }
+.sv.wrong { background: var(--t-red-soft); border: 3px solid var(--t-red); color: #8A1C21; }
+.sv.miss { background: var(--t-yellow-soft); border: 3px dashed var(--t-yellow); }
+/* T07 소인수 나무 */
+.tl-treewrap { overflow: auto; flex: 1; min-height: 160px; display: flex; justify-content: center; }
+.tl-tree { width: 100%; min-width: 320px; }
+.tl-tree .edge { stroke: #B9BEC6; stroke-width: 3; }
+.tl-tree .nd circle { fill: #fff; stroke: #B9BEC6; stroke-width: 3; }
+.tl-tree .nd.open circle { stroke: var(--t-blue); stroke-width: 4; }
+.tl-tree .nd.sel circle { fill: var(--t-blue-soft); }
+.tl-tree .nd.prime circle { stroke: var(--t-green); fill: var(--t-green-soft); stroke-width: 4; }
+.tl-tree text { fill: var(--t-ink); font-family: inherit; font-size: 20px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+/* T08 소인수 벤 그림 */
+.tl-venn { display: flex; justify-content: center; }
+.tl-vennsvg { width: 100%; max-width: 560px; }
+.tl-vennsvg .ca { fill: rgba(37, 99, 235, 0.10); stroke: var(--t-blue); stroke-width: 3; }
+.tl-vennsvg .cb { fill: rgba(242, 183, 5, 0.14); stroke: #C99400; stroke-width: 3; }
+.tl-vennsvg text { fill: var(--t-ink); text-anchor: middle; font-family: inherit; }
+.tl-vennsvg .lab { font-size: 18px; font-weight: 700; fill: var(--t-ink2); }
+.tl-vennsvg .big { font-size: 28px; font-weight: 800; }
+/* T11 수직선 */
+.tl-nlwrap { flex: 1; min-height: 160px; display: flex; justify-content: center; }
+.tl-nlwrap svg { width: 100%; height: 100%; }
+.tl-nlwrap.v svg { max-width: 380px; }
+.tl-nl .axis { stroke: var(--t-ink); stroke-width: 3; }
+.tl-nl .tube { fill: var(--t-paper); stroke: var(--t-line); stroke-width: 2; }
+.tl-nl .tick { stroke: #9AA0A8; stroke-width: 2; } .tl-nl .tick.zero { stroke: var(--t-ink); stroke-width: 5; }
+.tl-nl .num { fill: var(--t-ink2); font-family: inherit; font-size: 16px; font-weight: 600; }
+.tl-nl .mid, .tl-coord .mid { text-anchor: middle; } .tl-nl .end, .tl-coord .end { text-anchor: end; }
+.tl-nl .lab { font-family: inherit; font-size: 19px; font-weight: 800; }
+.tl-nl .band { stroke-width: 7; stroke-linecap: round; opacity: 0.9; }
+.tl-nl .a { fill: var(--t-blue); stroke: var(--t-blue); } .tl-nl .b { fill: var(--t-red); stroke: var(--t-red); } .tl-nl .c { fill: var(--t-green); stroke: var(--t-green); }
+.tl-nl .d { fill: #9333EA; stroke: #9333EA; } .tl-nl .e { fill: #C2410C; stroke: #C2410C; } .tl-nl .f { fill: #0E7490; stroke: #0E7490; }
+.tl-nl text.a, .tl-nl text.b, .tl-nl text.c, .tl-nl text.d, .tl-nl text.e, .tl-nl text.f { stroke: none; }
+.tl-nl .pt { stroke: #fff; stroke-width: 3; }
+/* 셈돌 */
+.tl-chips { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; min-height: 80px; padding: 14px; background: var(--t-paper); border-radius: 16px; }
+.chip { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 800; transition: opacity 0.5s, transform 0.5s; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.15); }
+.chip.pos { background: var(--t-yellow); color: #3D2A00; } .chip.neg { background: var(--t-red); color: #fff; }
+.chip.gone, .at.gone { opacity: 0.12; transform: scale(0.75); }
+/* 식 타일 */
+.tl-btn.xt { background: var(--t-blue-soft); color: var(--t-blue); border-color: transparent; } .tl-btn.ct { background: var(--t-yellow-soft); color: #7A5600; border-color: transparent; }
+.tl-btn.neg { background: var(--t-red-soft); color: #8A1C21; }
+.tl-algb { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-height: 100px; padding: 14px; background: var(--t-paper); border-radius: 16px; }
+.at { display: grid; place-items: center; font-weight: 800; border-radius: 6px; transition: opacity 0.5s, transform 0.5s; font-size: 18px; }
+.at.x { width: 38px; height: 104px; } .at.c { width: 38px; height: 38px; }
+.at.x.pos { background: var(--t-blue); color: #fff; } .at.x.neg { background: var(--t-red); color: #fff; }
+.at.c.pos { background: var(--t-yellow); color: #3D2A00; } .at.c.neg { background: var(--t-red); color: #fff; }
+/* 좌표 */
+.tl-coordwrap { display: flex; gap: 16px; flex: 1; min-height: 0; align-items: flex-start; flex-wrap: wrap; }
+.tl-coord { width: min(100%, 460px); height: auto; background: #fff; }
+.tl-coord .gl { stroke: #ECE8DF; stroke-width: 1.5; } .tl-coord .ax { stroke: var(--t-ink); stroke-width: 2.5; }
+.tl-coord .num { fill: var(--t-ink2); font-family: inherit; font-size: 13px; font-weight: 600; }
+.tl-coord .quad { fill: #D9D4C7; font-size: 26px; font-weight: 800; }
+.tl-coord .hit { fill: transparent; cursor: pointer; }
+.tl-coord .tgt { fill: #C2410C; } .tl-coord .mine { fill: var(--t-blue); stroke: #fff; stroke-width: 2; }
+.tl-coord .mlab { fill: var(--t-blue); font-family: inherit; font-size: 16px; font-weight: 800; }
+.tl-coord .propl { stroke: #C2410C; stroke-dasharray: 8 6; stroke-width: 2.5; }
+.tl-side { display: flex; flex-direction: column; gap: 10px; min-width: 220px; flex: 1; }
+.tl-table { border-collapse: collapse; font-size: 20px; font-weight: 700; }
+.tl-table th, .tl-table td { border: 1.5px solid var(--t-line); padding: 8px 14px; text-align: center; }
+.tl-table th { background: var(--t-soft); font-size: 17px; }

@@ -3,7 +3,7 @@
   'use strict';
   const { fmt, TAU } = VIZ.helpers;
   const C = { bg: '#0B1220', grid: '#1C2740', axis: '#8790A6', ink: '#E8ECF5', dim: '#5B6784', a: '#2DD4BF', b: '#60A5FA', c: '#F472B6', hi: '#F59E0B', red: '#F87171', green: '#4ADE80' };
-  const FONT = '13px "IBM Plex Mono", "IBM Plex Sans KR", monospace';
+  let FONT = '13px "IBM Plex Mono", "IBM Plex Sans KR", monospace';
 
   /* 캔버스 공용: 좌표계 + 리사이즈 + 드래그 */
   function canvas2d(container, opts = {}) {
@@ -73,7 +73,7 @@
     function hud(lines, { x = 12, y = 12 } = {}) {
       g.font = FONT; g.textAlign = 'left'; g.textBaseline = 'top';
       let yy = y;
-      for (const l of lines) { const w = g.measureText(l.replace(/<\/?b>/g, '')).width + 14; g.fillStyle = 'rgba(11,18,32,0.75)'; g.fillRect(x, yy, w, 22); g.fillStyle = C.ink; g.fillText(l.replace(/<\/?b>/g, ''), x + 7, yy + 4); yy += 26; }
+      for (const l of lines) { const w = g.measureText(l.replace(/<\/?b>/g, '')).width + 14; g.fillStyle = C.hudBg || 'rgba(11,18,32,0.75)'; g.fillRect(x, yy, w, 22); g.fillStyle = C.hudInk || C.ink; g.fillText(l.replace(/<\/?b>/g, ''), x + 7, yy + 4); yy += 26; }
     }
     // 드래그 가능한 점: {x,y,onMove}
     cv.addEventListener('pointerdown', e => {
@@ -97,6 +97,8 @@
     };
   }
   VIZ.helpers.canvas2d = canvas2d; VIZ.helpers.C2 = C;
+  // 수업판처럼 밝은 화면에서 쓸 때 색·글꼴을 바꾼다
+  VIZ.helpers.theme2d = (colors, font) => { Object.assign(C, colors || {}); if (font) FONT = font; };
 
   /* ───── 11. 함수 그래프 ───── */
   function graph(ctx) {
