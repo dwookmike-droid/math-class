@@ -49,7 +49,7 @@ const SYNC = (function () {
       const q = load(Q_KEY, []); if (!q.length) return;
       try {
         const rows = q.map(a => ({ learner_code: CFG.learner || 'pm1-01', step: a.step, gen: a.gen, question: a.q, answer: a.ans, work: a.work, correct: a.ok, why: a.why || null, created_at: new Date(a.at).toISOString(), client_id: a.id }));
-        const r = await fetch(CFG.supabaseUrl + '/rest/v1/mt_attempts', { method: 'POST', headers: { apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + CFG.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(rows) });
+        const r = await fetch(CFG.supabaseUrl + '/rest/v1/mt_attempts?on_conflict=client_id', { method: 'POST', headers: { apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + CFG.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(rows) });
         if (r.ok) save(Q_KEY, []);
       } catch (e) { /* 다음에 다시 */ }
     },

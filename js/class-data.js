@@ -1,6 +1,6 @@
 /* 수학 수업판 — 예비중1 12~2월 진도 데이터
    기준: 예비중1/01_설계/12월_확정본.md (12월), 커리큘럼_v3_중1-고3.md 4-1 (1~2월)
-   mini.draft = true 인 세트는 원장 확인 전 초안. 12월 세트는 확정본 문장 그대로.
+   Mini: 12월 세트는 확정본 문장 그대로. 1~2월 세트는 2026-12-09 원장 확정.
    lesson: 수학 3D 튜터의 단원 id (개념 탭에서 핵심 요약을 가져온다) */
 const CLASS = {
   learner: 'pm1-01',
@@ -102,10 +102,10 @@ const CLASS = {
       ],
       practice: ['int_add', 'int_sub', 'temp_diff'],
       terms: [['addition', '덧셈'], ['subtraction', '뺄셈'], ['opposite number', '반대수 (부호가 반대인 수)'], ['zero pair', '0 쌍']],
-      mini: { draft: true, when: '1월 둘째 회 앞', cards: [
-        { en: 'From −3 to 5 on the number line is 8 steps.', ko: '수직선에서 −3부터 5까지는 8칸이다.', ok: true },
+      mini: { when: '1월 둘째 회 앞', cards: [
+        { en: '(−2) + (−4) = −2', ko: '(−2) + (−4) = −2', ok: false, fix: '(−2) + (−4) = −6. Both are negative, so add 2 and 4 and keep the minus sign.' },
         { en: '(−5) − (−2) = −7', ko: '(−5) − (−2) = −7', ok: false, fix: '(−5) − (−2) = (−5) + 2 = −3' },
-        { en: 'Adding a negative number moves you to the left.', ko: '음수를 더하면 수직선에서 왼쪽으로 간다.', ok: true }
+        { en: 'From −3 ℃ to 5 ℃, the temperature goes up 8 degrees.', ko: '−3 ℃에서 5 ℃까지는 8도 올라간다.', ok: true }
       ] },
       teacher: {
         see: '더하기 = 수직선에서 움직이기, 셈돌에서 (+,−) 한 쌍은 0. 빼기 = 부호를 바꿔 더하기.',
@@ -121,10 +121,10 @@ const CLASS = {
       tools: [{ label: '수직선 (절댓값)', type: 'numberline', preset: 'abs' }],
       practice: ['int_mul', 'int_div', 'frac_mul'],
       terms: [['rational number', '유리수'], ['reciprocal', '역수'], ['product', '곱'], ['quotient', '몫']],
-      mini: { draft: true, when: '1월', cards: [
+      mini: { when: '1월', cards: [
         { en: '(−3) × (−4) = −12', ko: '(−3) × (−4) = −12', ok: false, fix: '(−3) × (−4) = +12. Two negatives make a positive.' },
-        { en: 'Every integer is a rational number.', ko: '모든 정수는 유리수다.', ok: true },
-        { en: 'Dividing by 2/3 is the same as multiplying by 3/2.', ko: '2/3 로 나누는 것은 3/2 를 곱하는 것과 같다.', ok: true }
+        { en: 'The reciprocal of −2/3 is −3/2.', ko: '−2/3 의 역수는 −3/2 이다.', ok: true },
+        { en: 'Every integer is a rational number.', ko: '모든 정수는 유리수다.', ok: true }
       ] },
       teacher: {
         see: '부호는 음수의 개수로 정한다(짝수 +, 홀수 −). 나눗셈은 역수 곱셈.',
@@ -140,7 +140,7 @@ const CLASS = {
       tools: [],
       practice: ['order_ops', 'power_sign'],
       terms: [['order of operations', '계산 순서'], ['parentheses', '괄호'], ['distributive law', '분배법칙']],
-      mini: { draft: true, when: '1월 마지막 회', cards: [
+      mini: { when: '1월 마지막 회', cards: [
         { en: '−3² = 9', ko: '−3² = 9', ok: false, fix: '−3² = −(3²) = −9. But (−3)² = 9.' },
         { en: 'We calculate powers before multiplication.', ko: '거듭제곱을 곱셈보다 먼저 계산한다.', ok: true },
         { en: '12 ÷ 2 × 3 = 2', ko: '12 ÷ 2 × 3 = 2', ok: false, fix: '12 ÷ 2 × 3 = 6 × 3 = 18 (left to right).' }
@@ -159,7 +159,7 @@ const CLASS = {
       tools: [{ label: '식 타일 · 대입', type: 'algtiles', preset: 'like' }],
       practice: ['subst', 'subst_sq'],
       terms: [['variable', '문자 (미지수)'], ['expression', '식'], ['substitute', '대입하다'], ['value', '식의 값']],
-      mini: { draft: true, when: '2월', cards: [
+      mini: { when: '2월', cards: [
         { en: 'a × 3 is written as 3a.', ko: 'a × 3 은 3a 로 쓴다.', ok: true },
         { en: 'If x = −2, then x² = −4.', ko: 'x = −2 이면 x² = −4 이다.', ok: false, fix: 'x² = (−2)² = 4. Use parentheses when you substitute a negative number.' },
         { en: 'A two-digit number with tens digit a and ones digit b is ab.', ko: '십의 자리 a, 일의 자리 b 인 두 자리 수는 ab 이다.', ok: false, fix: 'It is 10a + b.' }
@@ -178,10 +178,10 @@ const CLASS = {
       tools: [{ label: '동류항 모으기', type: 'algtiles', preset: 'like' }, { label: '0 쌍 지우기', type: 'algtiles', preset: 'zero' }],
       practice: ['simplify', 'distribute'],
       terms: [['term', '항'], ['coefficient', '계수'], ['constant term', '상수항'], ['like terms', '동류항'], ['linear expression', '일차식']],
-      mini: { draft: true, when: '2월', cards: [
+      mini: { when: '2월', cards: [
         { en: '2x + 3 = 5x', ko: '2x + 3 = 5x', ok: false, fix: '2x and 3 are not like terms. 2x + 3 stays as it is.' },
         { en: '−(2x − 3) = −2x + 3', ko: '−(2x − 3) = −2x + 3', ok: true },
-        { en: '3x and 3x² are like terms.', ko: '3x 와 3x² 은 동류항이다.', ok: false, fix: 'They have different degrees, so they are not like terms.' }
+        { en: 'In 4x − 7, the constant term is −7.', ko: '4x − 7 에서 상수항은 −7 이다.', ok: true }
       ] },
       teacher: {
         see: '동류항(문자와 차수가 같은 항)끼리만 모은다. 괄호 앞 마이너스는 안의 부호를 모두 바꾼다.',
@@ -197,8 +197,8 @@ const CLASS = {
       tools: [{ label: '점 찍기', type: 'coordpick', preset: 'place' }, { label: '좌표 읽기', type: 'coordpick', preset: 'read' }],
       practice: ['quadrant', 'sym_point'],
       terms: [['ordered pair', '순서쌍'], ['coordinate plane', '좌표평면'], ['origin', '원점'], ['quadrant', '사분면'], ['axis (x-axis, y-axis)', '축 (x축, y축)']],
-      mini: { draft: true, when: '2월', cards: [
-        { en: '(2, 3) and (3, 2) are the same point.', ko: '(2, 3) 과 (3, 2) 는 같은 점이다.', ok: false, fix: 'The order matters: x first, then y.' },
+      mini: { when: '2월', cards: [
+        { en: '(2, 3) and (3, 2) are the same point.', ko: '(2, 3) 과 (3, 2) 는 같은 점이다.', ok: false, fix: 'They are different points. The order matters: x first, then y.' },
         { en: 'The point (0, 5) is in the first quadrant.', ko: '점 (0, 5) 는 제1사분면 위의 점이다.', ok: false, fix: '(0, 5) is on the y-axis, so it is in no quadrant.' },
         { en: 'In the third quadrant, both coordinates are negative.', ko: '제3사분면에서는 두 좌표가 모두 음수다.', ok: true }
       ] },
@@ -216,10 +216,10 @@ const CLASS = {
       tools: [{ label: '표 → 그래프', type: 'coordpick', preset: 'prop' }, { label: 'y = ax 그래프', type: 'graph', preset: 'prop' }],
       practice: ['prop_table', 'prop_yn'],
       terms: [['direct proportion', '정비례'], ['table', '표'], ['graph', '그래프'], ['straight line', '직선']],
-      mini: { draft: true, when: '2월 마지막 회', cards: [
+      mini: { when: '2월 마지막 회', cards: [
         { en: 'The graph of y = 2x passes through the origin.', ko: 'y = 2x 의 그래프는 원점을 지난다.', ok: true },
         { en: 'y = 2x + 1 is a direct proportion.', ko: 'y = 2x + 1 은 정비례다.', ok: false, fix: 'It does not pass through the origin, so it is not a direct proportion.' },
-        { en: 'In a direct proportion, y ÷ x is always the same.', ko: '정비례에서는 y ÷ x 가 늘 같다.', ok: true }
+        { en: 'In a direct proportion, y ÷ x is always the same (when x is not 0).', ko: '정비례에서는 y ÷ x 가 늘 같다 (x 가 0이 아닐 때).', ok: true }
       ] },
       teacher: {
         see: '표에서 y÷x 가 일정 → 정비례. 그래프는 원점을 지나는 직선. (비례상수 구하기 문제는 일차방정식 뒤로)',
