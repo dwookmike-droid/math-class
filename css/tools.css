@@ -112,3 +112,4 @@
 .tl-table { border-collapse: collapse; font-size: 20px; font-weight: 700; }
 .tl-table th, .tl-table td { border: 1.5px solid var(--t-line); padding: 8px 14px; text-align: center; }
 .tl-table th { background: var(--t-soft); font-size: 17px; }
+.tool-body:has(.tl-sieve) { flex: 0 0 auto; }  /* 표가 아래 안내 글과 겹치지 않게: 넘치면 도구 상자가 스크롤 */
