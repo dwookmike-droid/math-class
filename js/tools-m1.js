@@ -34,6 +34,9 @@
     return { root, bar, body, foot, clear() { bar.innerHTML = ''; body.innerHTML = ''; foot.innerHTML = ''; } };
   }
   const changed = ctx => ctx.emit();
+  // 숫자 뒤 조사: 끝자리 읽기(영·일·삼·육·칠·팔·십…)에 받침이 있으면 앞 것. jp 는 조사만, jo 는 수+조사
+  const jp = (n, a, b) => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? a : b;
+  const jo = (n, a, b) => n + jp(n, a, b);
 
   /* ═════ T01 직사각형 배열 ═════ */
   function rectarray(ctx) {
@@ -42,7 +45,7 @@
       const p = ctx.params; const n = p.n; S.clear();
       S.bar.appendChild(numInput(n, v => { p.n = Math.max(1, Math.min(60, v)); p.w = 0; p.found = []; render(); changed(ctx); }, { min: 1, max: 60, label: '타일' }));
       // 가로 고르기
-      const pick = el('div', 'tl-row tl-wrap'); pick.appendChild(el('span', 'tl-lab', '한 줄에 몇 개?'));
+      const pick = el('div', 'tl-row tl-wrap'); pick.appendChild(el('span', 'tl-lab', '한 줄에 놓을 타일 수:'));
       for (let w = 1; w <= n; w++) {
         const b = el('button', 'tl-chip', String(w)); b.type = 'button';
         if (p.found.includes(w)) b.classList.add('ok'); if (p.w === w) b.classList.add('on');
@@ -58,14 +61,14 @@
         area.style.gridTemplateColumns = `repeat(${w}, ${size}px)`;
         for (let i = 0; i < n; i++) { const t = el('div', 'tl-tile' + (left && i >= full * w ? ' bad' : '')); t.style.width = t.style.height = size + 'px'; area.appendChild(t); }
         S.body.appendChild(area);
-        S.body.appendChild(el('div', 'tl-say ' + (left ? 'bad' : 'ok'), left ? `${w}개씩 놓으면 ${left}개가 남아요. 직사각형이 안 돼요. (${n}은 ${w}로 나누어떨어지지 않는다)` : `${w} × ${n / w} = ${n}. 직사각형이 돼요. ${w}와 ${n / w}는 ${n}의 약수.`));
-      } else S.body.appendChild(el('div', 'tl-say', `타일 ${n}개를 직사각형으로 늘어놓아 보세요. 한 줄에 몇 개씩 놓을지 고릅니다.`));
+        S.body.appendChild(el('div', 'tl-say ' + (left ? 'bad' : 'ok'), left ? `한 줄에 ${w}개씩 놓으면 ${left}개가 남아서 직사각형이 안 돼요. (${jo(n, '은', '는')} ${w}${[0, 3, 6].includes(w % 10) ? '으로' : '로'} 나누어떨어지지 않아요)` : `한 줄에 ${w}개씩 ${n / w}줄, 직사각형이 돼요. ${w} × ${n / w} = ${n} 이니까 ${jo(w, '과', '와')} ${jo(n / w, '은', '는')} ${n}의 약수예요.`));
+      } else S.body.appendChild(el('div', 'tl-say', `정사각형 타일 ${n}개로 빈칸 없는 직사각형을 만들어 봐요. 위 숫자는 한 줄에 놓을 타일 수예요. 숫자를 하나씩 눌러서 직사각형이 되는 수를 모두 찾아요.`));
       // 찾은 것
       const all = divisors(n); const done = all.every(d => p.found.includes(d));
       const f = el('div', 'tl-row');
-      f.appendChild(el('span', 'tl-lab', `찾은 가로: ${p.found.length ? p.found.join(', ') : '아직 없음'}`));
-      if (done) f.appendChild(el('span', 'tl-badge', n === 1 ? '1은 타일 1개짜리 한 가지뿐 — 약수가 1개라서 소수가 아니다' : all.length === 2 ? `한 줄로만 놓인다 → ${n}은 소수 (약수 2개)` : `${n}의 약수 ${all.length}개: ${all.join(', ')} → 합성수`));
-      else if (ctx.params.reveal) f.appendChild(el('span', 'tl-badge dim', `남은 것 ${all.length - p.found.length}개`));
+      f.appendChild(el('span', 'tl-lab', `직사각형이 된 수: ${p.found.length ? p.found.join(', ') : '아직 없음'}`));
+      if (done) f.appendChild(el('span', 'tl-badge', n === 1 ? '타일 1개는 모양이 한 가지뿐이에요. 약수가 1개라서 1은 소수가 아니에요' : all.length === 2 ? `한 줄로만 놓을 수 있어요. 약수가 1과 ${n} 두 개뿐이니 ${jo(n, '은', '는')} 소수예요` : `다 찾았어요. ${n}의 약수는 ${all.join(', ')}, ${all.length}개라서 ${jo(n, '은', '는')} 합성수예요`));
+      else if (ctx.params.reveal) f.appendChild(el('span', 'tl-badge dim', `아직 ${all.length - p.found.length}개 더 있어요`));
       S.foot.appendChild(f);
     }
     return { update: render, dispose() { S.root.remove(); }, describe: p => `타일 ${p.n}개 직사각형 배열, 찾은 가로 ${p.found.join(',')}` };
@@ -80,7 +83,7 @@
     function render() {
       const p = ctx.params; S.clear();
       const seg = el('div', 'seg');
-      [['sieve', '배수 지우기'], ['check', '내 답 검사']].forEach(([v, t]) => { const b = el('button', p.mode === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.mode = v; p.show = false; render(); changed(ctx); }; seg.appendChild(b); });
+      [['sieve', '표에서 소수 찾기'], ['check', '숙제 확인']].forEach(([v, t]) => { const b = el('button', p.mode === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.mode = v; p.show = false; render(); changed(ctx); }; seg.appendChild(b); });
       S.bar.appendChild(seg);
       const rs = el('div', 'seg');
       [[1, '1~50'], [51, '51~100'], [0, '1~100']].forEach(([v, t]) => { const b = el('button', p.from === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.from = v; render(); changed(ctx); }; rs.appendChild(b); });
@@ -110,15 +113,15 @@
       const f = el('div', 'tl-row');
       if (p.mode === 'sieve') {
         const left = []; for (let k = 2; k <= 100; k++) if (!p.crossed.includes(k) && !p.circled.includes(k)) left.push(k);
-        f.appendChild(el('span', 'tl-lab', p.last ? `${p.last}에 동그라미, ${p.last}의 배수를 모두 지웠어요. 다음으로 안 지워진 가장 작은 수는? ` : '2부터 누르세요. 누른 수는 남기고 그 배수는 지워집니다.'));
-        if (p.circled.length && left.length && left[0] * left[0] > 100) f.appendChild(el('span', 'tl-badge', `${left[0]}×${left[0]} > 100 — 이제 안 지워진 수는 모두 소수예요`));
+        f.appendChild(el('span', 'tl-lab', p.last ? `${p.last}에 동그라미를 치고, ${p.last}의 배수를 모두 지웠어요. 이제 안 지워진 수 중 가장 작은 수를 눌러요. ` : '2를 먼저 눌러요. 누른 수는 동그라미로 남고, 그 수의 배수(2배, 3배 …)는 모두 지워져요. 그다음엔 안 지워진 수 중 가장 작은 수를 눌러요.'));
+        if (p.circled.length && left.length && left[0] * left[0] > 100) f.appendChild(el('span', 'tl-badge', `다음 수 ${jo(left[0], '은', '는')} ${left[0]}×${left[0]} = ${left[0] * left[0]}로 100보다 커서, 더 지울 배수가 없어요. 남은 수는 모두 소수예요`));
       } else {
         const btn = el('button', 'tl-btn primary', '검사'); btn.type = 'button'; btn.onclick = () => { p.show = true; render(); changed(ctx); }; f.appendChild(btn);
         if (p.show) {
           const inR = k => k >= lo && k <= hi; const wrong = p.marked.filter(k => inR(k) && !isPrime(k)); const miss = []; for (let k = lo; k <= hi; k++) if (isPrime(k) && !p.marked.includes(k)) miss.push(k);
           f.appendChild(el('span', 'tl-lab', wrong.length + miss.length === 0 ? '모두 맞았어요.' : `소수가 아닌데 골랐어요: ${wrong.join(', ') || '없음'} · 빠뜨린 소수: ${miss.join(', ') || '없음'}`));
-          if (wrong.length) f.appendChild(el('span', 'tl-badge dim', '종이에서 다시 나눠 보기: ' + wrong.map(k => { const d = factorize(k)[0]; return `${k} = ${d} × ${k / d}`; }).join(' · ')));
-        } else f.appendChild(el('span', 'tl-lab', '숙제에서 남긴 수를 눌러 표시한 뒤 「검사」.'));
+          if (wrong.length) f.appendChild(el('span', 'tl-badge dim', '이 수들은 소수가 아니에요: ' + wrong.map(k => { const d = factorize(k)[0]; return `${k} = ${d} × ${k / d}`; }).join(' · ')));
+        } else f.appendChild(el('span', 'tl-lab', '숙제에서 소수라고 적은 수를 똑같이 눌러 표시한 뒤 「검사」를 눌러요.'));
       }
       S.foot.appendChild(f);
     }
@@ -142,7 +145,7 @@
     function render() {
       const p = ctx.params; S.clear();
       S.bar.appendChild(numInput(p.tree.v, v => { p.tree = { v: Math.max(2, Math.min(999, v)), k: null }; p.sel = ''; render(); changed(ctx); }, { min: 2, max: 999, label: '수' }));
-      const again = el('button', 'tl-btn sm', '다른 길로 다시'); again.type = 'button';
+      const again = el('button', 'tl-btn sm', '처음부터 다른 방법으로 쪼개기'); again.type = 'button';
       again.onclick = () => { const ls = leaves(p.tree); if (ls.every(l => isPrime(l.v))) p.done = p.done.concat(powForm(ls.map(l => l.v))).slice(-4); p.tree = { v: p.tree.v, k: null }; p.sel = ''; render(); changed(ctx); };
       S.bar.appendChild(again);
       const L = layout(p.tree);
@@ -168,18 +171,18 @@
         if (node && !node.k) {
           f.appendChild(el('span', 'tl-lab', `${node.v} = `));
           const inp = el('input', 'tl-input'); inp.inputMode = 'numeric'; inp.placeholder = '?'; f.appendChild(inp);
-          f.appendChild(el('span', 'tl-lab', ' × (나머지는 자동)'));
+          f.appendChild(el('span', 'tl-lab', ' × ?   (? 는 저절로 계산돼요)'));
           const go = el('button', 'tl-btn primary', '쪼개기'); go.type = 'button';
-          const split = () => { const a = parseInt(inp.value, 10); if (!(a > 1 && a < node.v)) { p.msg = '1과 자기 자신이 아닌 수를 넣어요.'; render(); return; } if (node.v % a) { p.msg = `${node.v}은 ${a}로 나누어떨어지지 않아요.`; render(); return; } node.k = [{ v: a, k: null }, { v: node.v / a, k: null }]; p.sel = ''; p.msg = ''; render(); changed(ctx); };
+          const split = () => { const a = parseInt(inp.value, 10); if (!(a > 1 && a < node.v)) { p.msg = `1과 ${jo(node.v, '은', '는')} 넣을 수 없어요. 그 사이의 수를 넣어요.`; render(); return; } if (node.v % a) { p.msg = `${jo(node.v, '은', '는')} ${a}${[0, 3, 6].includes(a % 10) ? '으로' : '로'} 나누어떨어지지 않아요. 다른 수를 넣어요.`; render(); return; } node.k = [{ v: a, k: null }, { v: node.v / a, k: null }]; p.sel = ''; p.msg = ''; render(); changed(ctx); };
           go.onclick = split; inp.onkeydown = e => { if (e.key === 'Enter') split(); };
           f.appendChild(go); setTimeout(() => { if (!('ontouchstart' in window)) inp.focus(); }, 0);
         }
       } else if (ls.every(l => isPrime(l.v))) {
-        f.appendChild(el('span', 'tl-badge', `끝에 소수만 남았어요: ${p.tree.v} = ${powForm(ls.map(l => l.v))}`));
-      } else f.appendChild(el('span', 'tl-lab', '주황 테두리 수(합성수)를 눌러 두 수의 곱으로 쪼개요. 초록은 소수 — 더 쪼갤 수 없어요.'));
+        f.appendChild(el('span', 'tl-badge', `끝에 소수만 남았어요. 모아 쓰면 ${p.tree.v} = ${powForm(ls.map(l => l.v))}`));
+      } else f.appendChild(el('span', 'tl-lab', '주황 동그라미 수는 더 쪼갤 수 있어요. 눌러서 두 수의 곱으로 나눠요. 초록 동그라미는 소수라서 더 쪼갤 수 없어요.'));
       if (p.msg) f.appendChild(el('span', 'tl-badge bad', p.msg));
       S.foot.appendChild(f);
-      if (p.done.length) S.foot.appendChild(el('div', 'tl-lab dim', '지난 결과: ' + p.done.join('  ·  ')));
+      if (p.done.length) S.foot.appendChild(el('div', 'tl-lab dim', '앞에서 쪼갠 결과: ' + p.done.join('  ·  ')));
     }
     return { update: render, dispose() { S.root.remove(); }, describe: p => `${p.tree.v} 소인수 나무` };
   }
@@ -202,7 +205,7 @@
       T(100, 106, (parseNums(p.onlyA).join(' ') || '·'), 'big'); T(210, 106, (parseNums(p.both).join(' ') || '·'), 'big'); T(320, 106, (parseNums(p.onlyB).join(' ') || '·'), 'big');
       box.appendChild(svg); S.body.appendChild(box);
       const ins = el('div', 'tl-row tl-wrap');
-      [['onlyA', 'A에만'], ['both', '둘 다 (겹친 칸)'], ['onlyB', 'B에만']].forEach(([k, t]) => {
+      [['onlyA', 'A에만 있는 소수 (왼쪽)'], ['both', 'A, B 둘 다에 있는 소수 (가운데)'], ['onlyB', 'B에만 있는 소수 (오른쪽)']].forEach(([k, t]) => {
         const w = el('label', 'tl-field'); w.appendChild(el('span', 'tl-lab', t));
         const inp = el('input', 'tl-input wide'); inp.inputMode = 'numeric'; inp.placeholder = '예: 2 3'; inp.value = p[k];
         inp.onchange = () => { p[k] = parseNums(inp.value).join(' '); p.show = false; render(); changed(ctx); };
@@ -216,19 +219,20 @@
         const fa = factorize(p.a), fb = factorize(p.b);
         const A = parseNums(p.onlyA), B = parseNums(p.onlyB), C = parseNums(p.both);
         const same = (x, y) => x.slice().sort((m, n) => m - n).join() === y.slice().sort((m, n) => m - n).join();
+        if (!A.length && !B.length && !C.length) { f.appendChild(el('span', 'tl-badge bad', '칸이 모두 비어 있어요. 소수를 써 넣은 뒤 「검사」를 눌러요.')); S.foot.appendChild(f); return; }
         const okA = same(A.concat(C), fa), okB = same(B.concat(C), fb), allPrime = A.concat(B, C).every(isPrime);
         if (okA && okB && allPrime) {
           const g = prod(C), l = prod(A.concat(B, C));
-          f.appendChild(el('span', 'tl-badge', `겹친 칸의 곱 = 최대공약수 ${g}${C.length ? '' : ' (겹친 칸이 비었다 → 서로소)'}`));
-          f.appendChild(el('span', 'tl-badge', `세 칸 전부의 곱 = 최소공배수 ${l}`));
+          f.appendChild(el('span', 'tl-badge', `가운데 칸의 수를 곱하면 ${g}. 이것이 최대공약수예요${C.length ? '' : ' (가운데가 비어서 최대공약수가 1, 두 수는 서로소예요)'}`));
+          f.appendChild(el('span', 'tl-badge', `세 칸의 수를 모두 곱하면 ${l}. 이것이 최소공배수예요`));
         } else {
           const why = [];
-          if (!allPrime) why.push('소수가 아닌 수가 들어 있어요 — 소인수만 넣어요');
-          if (!okA) why.push(`A쪽(A에만 + 겹친 칸)을 곱하면 ${prod(A.concat(C))}, A는 ${p.a}`);
-          if (!okB) why.push(`B쪽(B에만 + 겹친 칸)을 곱하면 ${prod(B.concat(C))}, B는 ${p.b}`);
+          if (!allPrime) why.push('소수가 아닌 수가 들어 있어요. 칸에는 소수만 써요');
+          if (!okA) why.push(`왼쪽 칸과 가운데 칸을 곱하면 ${prod(A.concat(C))}인데 A는 ${p.a}${jp(p.a, '이에요', '예요')}`);
+          if (!okB) why.push(`오른쪽 칸과 가운데 칸을 곱하면 ${prod(B.concat(C))}인데 B는 ${p.b}${jp(p.b, '이에요', '예요')}`);
           f.appendChild(el('span', 'tl-badge bad', why.join(' · ')));
         }
-      } else f.appendChild(el('span', 'tl-lab', '두 수를 소인수분해해서 같은 소인수 한 쌍은 겹친 칸에 한 번만 넣어요.'));
+      } else f.appendChild(el('span', 'tl-lab', 'A와 B를 각각 소수의 곱으로 나눠요. 두 수에 똑같이 있는 소수는 가운데 칸에 한 번만 쓰고, 나머지는 자기 쪽 칸에 써요. (예: 12 = 2×2×3, 18 = 2×3×3 이면 가운데 2 3, 왼쪽 2, 오른쪽 3)'));
       S.foot.appendChild(f);
     }
     return { update: render, dispose() { S.root.remove(); }, describe: p => `${p.a}, ${p.b} 소인수 벤 그림` };
@@ -250,8 +254,8 @@
       const doAdd = () => { const v = parseInt(String(inp.value).replace('−', '-'), 10); if (!isFinite(v) || v < -p.R || v > p.R) return; if (!p.pts.includes(v)) p.pts = p.pts.concat(v).slice(-6); render(); changed(ctx); };
       ab.onclick = doAdd; inp.onkeydown = e => { if (e.key === 'Enter') doAdd(); };
       add.append(inp, ab); S.bar.appendChild(add);
-      const neg = el('button', 'tl-btn sm', '− 붙이기'); neg.type = 'button'; neg.onclick = () => { inp.value = String(inp.value).startsWith('-') ? String(inp.value).slice(1) : '-' + inp.value; }; S.bar.appendChild(neg);
-      const absB = el('button', 'tl-btn sm' + (p.abs ? ' on' : ''), '절댓값 띠'); absB.type = 'button'; absB.onclick = () => { p.abs = !p.abs; render(); changed(ctx); }; S.bar.appendChild(absB);
+      const neg = el('button', 'tl-btn sm', '음수로 바꾸기 (−)'); neg.type = 'button'; neg.onclick = () => { inp.value = String(inp.value).startsWith('-') ? String(inp.value).slice(1) : '-' + inp.value; }; S.bar.appendChild(neg);
+      const absB = el('button', 'tl-btn sm' + (p.abs ? ' on' : ''), '0에서 거리 보기 (절댓값)'); absB.type = 'button'; absB.onclick = () => { p.abs = !p.abs; render(); changed(ctx); }; S.bar.appendChild(absB);
       const clr = el('button', 'tl-btn sm', '지우기'); clr.type = 'button'; clr.onclick = () => { p.pts = []; render(); changed(ctx); }; S.bar.appendChild(clr);
       // 그리기 (SVG)
       const svgNS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(svgNS, 'svg');
@@ -277,8 +281,8 @@
       if (p.pts.length >= 2) {
         const s = p.pts.slice().sort((a, b) => a - b);
         f.appendChild(el('span', 'tl-badge', s.map(x => String(x).replace('-', '−')).join(' < ')));
-        const [x, y] = p.pts.slice(-2); if (x !== y) { const lo = Math.min(x, y), hi = Math.max(x, y); f.appendChild(el('span', 'tl-lab', `${String(lo).replace('-', '−')} is less than ${String(hi).replace('-', '−')}.` + (Math.abs(lo) > Math.abs(hi) ? ` It is farther from zero than ${String(hi).replace('-', '−')}.` : ''))); }
-      } else f.appendChild(el('span', 'tl-lab', '수를 넣고 「찍기」. 위(오른쪽)로 갈수록 큰 수예요.'));
+        const [x, y] = p.pts.slice(-2); if (x !== y) { const lo = Math.min(x, y), hi = Math.max(x, y); const mn = v => String(v).replace('-', '−'); f.appendChild(el('span', 'tl-lab', `${mn(lo)}${jp(lo, '이', '가')} ${mn(hi)}보다 작아요. ${V ? '더 아래' : '더 왼쪽'}에 있으니까요.` + (lo < 0 && Math.abs(lo) > Math.abs(hi) ? ` 0에서는 ${mn(lo)}${jp(lo, '이', '가')} 더 멀어요.` : ''))); }
+      } else f.appendChild(el('span', 'tl-lab', '수를 쓰고 「찍기」를 누르면 점이 생겨요. 온도계는 위로, 가로 수직선은 오른쪽으로 갈수록 큰 수예요.'));
       S.foot.appendChild(f);
     }
     return { update: render, dispose() { S.root.remove(); }, describe: p => `수직선 ${p.pts.join(', ')}` };
@@ -292,9 +296,9 @@
     const S = shell(ctx, '바둑돌 셈');
     function render() {
       const p = ctx.params; S.clear();
-      S.bar.appendChild(numInput(p.a, v => { p.a = Math.max(-9, Math.min(9, v)); reset(p); render(); changed(ctx); }, { min: -9, max: 9, label: 'a' }));
+      S.bar.appendChild(numInput(p.a, v => { p.a = Math.max(-9, Math.min(9, v)); reset(p); render(); changed(ctx); }, { min: -9, max: 9, label: '앞 수' }));
       const seg = el('div', 'seg'); [['add', '+'], ['sub', '−']].forEach(([v, t]) => { const b = el('button', p.op === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.op = v; reset(p); render(); changed(ctx); }; seg.appendChild(b); }); S.bar.appendChild(seg);
-      S.bar.appendChild(numInput(p.b, v => { p.b = Math.max(-9, Math.min(9, v)); reset(p); render(); changed(ctx); }, { min: -9, max: 9, label: 'b' }));
+      S.bar.appendChild(numInput(p.b, v => { p.b = Math.max(-9, Math.min(9, v)); reset(p); render(); changed(ctx); }, { min: -9, max: 9, label: '뒤 수' }));
       // 판: pos, neg 개수
       const board = el('div', 'tl-chips');
       for (let i = 0; i < p.pos; i++) board.appendChild(el('div', 'chip pos' + (i < p.pairs ? ' gone' : ''), '+'));
@@ -304,7 +308,7 @@
       const steps = el('div', 'tl-row');
       const nb = Math.abs(p.b), sb = p.b >= 0 ? '+' : '−';
       if (p.stage === 0) {
-        f.appendChild(el('span', 'tl-lab', `${p.a}을(를) 돌로 놓았어요. ` + (p.op === 'add' ? `다음: (${p.b})을 더한다 = ${sb} 돌 ${nb}개를 놓는다.` : `다음: (${p.b})을 뺀다 = ${sb} 돌 ${nb}개를 가져간다.`)));
+        f.appendChild(el('span', 'tl-lab', `앞 수 ${String(p.a).replace('-', '−')}: ` + (p.a > 0 ? `+ 돌 ${p.a}개를 놓았어요. ` : p.a < 0 ? `− 돌 ${-p.a}개를 놓았어요. ` : '돌을 놓지 않았어요. ') + '(+ 돌 하나는 +1, − 돌 하나는 −1) ' + (p.op === 'add' ? `이제 (${String(p.b).replace('-', '−')})${jp(p.b, '을', '를')} 더하려면 ${sb} 돌 ${nb}개를 더 놓아요.` : `이제 (${String(p.b).replace('-', '−')})${jp(p.b, '을', '를')} 빼려면 ${sb} 돌 ${nb}개를 가져가요.`)));
         const go = el('button', 'tl-btn primary', p.op === 'add' ? '돌 놓기' : '가져가기'); go.type = 'button';
         go.onclick = () => {
           if (p.op === 'add') { if (p.b >= 0) p.pos += nb; else p.neg += nb; p.stage = 2; }
@@ -317,12 +321,12 @@
         const go = el('button', 'tl-btn primary', '가져가기'); go.type = 'button'; go.onclick = () => { if (p.b >= 0) p.pos -= nb; else p.neg -= nb; p.stage = 2; render(); changed(ctx); }; f.appendChild(go);
       } else if (p.stage === 2) {
         const k = Math.min(p.pos, p.neg);
-        f.appendChild(el('span', 'tl-lab', k ? `+ 와 − 를 한 쌍씩 짝지으면 0이 돼요. ${k}쌍을 지워요.` : '짝지을 것이 없어요.'));
+        f.appendChild(el('span', 'tl-lab', k ? `+ 돌 하나와 − 돌 하나는 합하면 0이에요. 이런 짝 ${k}쌍을 지워요.` : '지울 짝이 없어요.'));
         const go = el('button', 'tl-btn primary', k ? '+ − 짝 지우기' : '결과 보기'); go.type = 'button'; go.onclick = () => { p.pairs = k; p.stage = 3; render(); changed(ctx); }; f.appendChild(go);
       } else {
         const res = p.op === 'add' ? p.a + p.b : p.a - p.b; const mm = v => v < 0 ? '−' + (-v) : '+' + v; const r0 = v => v < 0 ? '−' + (-v) : String(v);
         f.appendChild(el('span', 'tl-badge', `남은 돌: ${res > 0 ? '+ ' + res + '개' : res < 0 ? '− ' + (-res) + '개' : '없음'} → (${mm(p.a)}) ${p.op === 'add' ? '+' : '−'} (${mm(p.b)}) = ${r0(res)}`));
-        if (p.op === 'sub') f.appendChild(el('span', 'tl-lab dim', `같은 결과: (${mm(p.a)}) + (${mm(-p.b)}) = ${r0(res)} — 빼기는 부호를 바꿔 더하기`));
+        if (p.op === 'sub') f.appendChild(el('span', 'tl-lab dim', `빼기는 빼는 수의 부호를 바꿔 더한 것과 같아요: (${mm(p.a)}) + (${mm(-p.b)}) = ${r0(res)}`));
       }
       S.foot.append(f, steps);
     }
@@ -342,7 +346,7 @@
       const p = ctx.params; S.clear();
       const pal = el('div', 'tl-row tl-wrap');
       [['x', 1, '+x'], ['x', -1, '−x'], ['c', 1, '+1'], ['c', -1, '−1']].forEach(([k, s, t]) => { const b = el('button', 'tl-btn ' + (k === 'x' ? 'xt' : 'ct') + (s < 0 ? ' neg' : ''), t); b.type = 'button'; b.onclick = () => { p.items = p.items.concat(k + (s > 0 ? '+' : '-')); p.combined = false; render(); changed(ctx); }; pal.appendChild(b); });
-      const undo = el('button', 'tl-btn sm', '하나 빼기'); undo.type = 'button'; undo.onclick = () => { p.items = p.items.slice(0, -1); p.combined = false; render(); changed(ctx); }; pal.appendChild(undo);
+      const undo = el('button', 'tl-btn sm', '마지막 것 빼기'); undo.type = 'button'; undo.onclick = () => { p.items = p.items.slice(0, -1); p.combined = false; render(); changed(ctx); }; pal.appendChild(undo);
       const clr = el('button', 'tl-btn sm', '비우기'); clr.type = 'button'; clr.onclick = () => { p.items = []; p.combined = false; render(); changed(ctx); }; pal.appendChild(clr);
       S.bar.appendChild(pal);
       const cnt = k => p.items.filter(i => i === k).length;
@@ -356,12 +360,12 @@
       const raw = p.items.map(i => ({ 'x+': '+x', 'x-': '−x', 'c+': '+1', 'c-': '−1' })[i]).join(' ').replace(/^\+/, '');
       const f = el('div', 'tl-row tl-wrap');
       f.appendChild(el('span', 'tl-lab', '놓은 식: ' + (raw || '없음')));
-      const go = el('button', 'tl-btn primary', '동류항 모으기'); go.type = 'button'; go.onclick = () => { p.combined = true; render(); changed(ctx); }; f.appendChild(go);
-      if (p.combined) f.appendChild(el('span', 'tl-badge', `정리하면 ${fmtE(X, Cc)}  (x 끼리, 수끼리 — x 와 1 은 모이지 않는다)`));
+      const go = el('button', 'tl-btn primary', '같은 것끼리 모으기'); go.type = 'button'; go.onclick = () => { p.combined = true; render(); changed(ctx); }; f.appendChild(go);
+      if (p.combined) f.appendChild(el('span', 'tl-badge', `x는 x끼리, 수는 수끼리 모으면 ${fmtE(X, Cc)}. ${gx || gc ? '+와 − 한 쌍은 합이 0이라 지웠어요. ' : ''}x와 1은 서로 다른 것이라 하나로 합칠 수 없어요.`));
       S.foot.appendChild(f);
       const g = el('div', 'tl-row tl-wrap');
       g.appendChild(numInput(p.xv, v => { p.xv = Math.max(-9, Math.min(9, v)); render(); changed(ctx); }, { min: -9, max: 9, label: 'x =' }));
-      g.appendChild(el('span', 'tl-lab', `대입: ${fmtE(X, Cc)} → ${X}×(${p.xv}) ${Cc < 0 ? '−' : '+'} ${Math.abs(Cc)} = ${X * p.xv + Cc}`));
+      g.appendChild(el('span', 'tl-lab', `x 자리에 ${String(p.xv).replace('-', '−')}${jp(p.xv, '을', '를')} 넣으면 ${fmtE(X, Cc)} = ${X}×(${String(p.xv).replace('-', '−')}) ${Cc < 0 ? '−' : '+'} ${Math.abs(Cc)} = ${String(X * p.xv + Cc).replace('-', '−')}`));
       S.foot.appendChild(g);
     }
     return { update: render, dispose() { S.root.remove(); }, describe: p => `식 타일 ${p.items.join(' ')}` };
@@ -393,23 +397,24 @@
       const wrap = el('div', 'tl-coordwrap'); wrap.appendChild(svg);
       const side = el('div', 'tl-side');
       if (p.mode === 'place') {
-        side.appendChild(el('div', 'tl-say', `점 (${ta}, ${tb}) 을 찍어요.`));
+        side.appendChild(el('div', 'tl-say', `점 (${mm(ta)}, ${mm(tb)}) 자리를 눌러요. 앞의 수는 가로(x), 뒤의 수는 세로(y)예요.`));
         const chk = el('button', 'tl-btn primary', '확인'); chk.type = 'button'; chk.onclick = () => { p.show = true; render(); changed(ctx); }; side.appendChild(chk);
-        if (p.show) { const ok = p.picked[0] && p.picked[0][0] === ta && p.picked[0][1] === tb; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? `맞아요. ${quad(ta, tb)}` : `주황 점이 (${ta}, ${tb}). 앞이 x(가로), 뒤가 y(세로).` )); }
+        if (p.show) { const ok = p.picked[0] && p.picked[0][0] === ta && p.picked[0][1] === tb; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? `맞아요. ${quad(ta, tb)}` : `정답은 주황 점이에요. (${mm(ta)}, ${mm(tb)})${jp(tb, '은', '는')} 원점에서 ${ta ? `${ta > 0 ? '오른쪽' : '왼쪽'}으로 ${Math.abs(ta)}칸` : '옆으로는 가지 않고'}, ${tb ? `${tb > 0 ? '위' : '아래'}로 ${Math.abs(tb)}칸` : '위아래로는 가지 않은'} 간 자리예요.` )); }
       } else if (p.mode === 'read') {
-        side.appendChild(el('div', 'tl-say', '주황 점의 좌표는? (예: -2 3)'));
+        side.appendChild(el('div', 'tl-say', '주황 점의 좌표를 써요. 가로(x) 수, 세로(y) 수 순서로 (예: -2 3)'));
         const inp = el('input', 'tl-input wide'); inp.inputMode = 'numeric'; inp.value = p.ans; inp.onchange = () => { p.ans = inp.value; changed(ctx); }; side.appendChild(inp);
         const chk = el('button', 'tl-btn primary', '확인'); chk.type = 'button'; chk.onclick = () => { p.ans = inp.value; p.show = true; render(); changed(ctx); }; side.appendChild(chk);
-        if (p.show) { const v = parseNums(p.ans); const ok = v[0] === ta && v[1] === tb; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? `맞아요. (${ta}, ${tb}) — ${quad(ta, tb)}` : `(${ta}, ${tb}) 이에요. 가로(x) 먼저 읽어요.`)); }
+        if (p.show) { const v = parseNums(p.ans); const ok = v[0] === ta && v[1] === tb; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? `맞아요. (${mm(ta)}, ${mm(tb)}), ${quad(ta, tb)}` : `정답은 (${mm(ta)}, ${mm(tb)})${jp(tb, '이에요', '예요')}. 가로(x)를 먼저, 세로(y)를 나중에 읽어요.`)); }
       } else {
         const tb2 = el('table', 'tl-table'); tb2.innerHTML = `<tr><th>x</th>${ptsP.map(([x]) => `<td>${x}</td>`).join('')}</tr><tr><th>y = ${p.k}x</th>${ptsP.map(([, y]) => `<td>${y}</td>`).join('')}</tr>`;
-        side.appendChild(el('div', 'tl-say', `표의 순서쌍을 모두 찍어요.`)); side.appendChild(tb2);
+        side.appendChild(el('div', 'tl-say', `표에 있는 점 (x, y)를 모두 찾아 눌러요.`)); side.appendChild(tb2);
         const chk = el('button', 'tl-btn primary', '확인'); chk.type = 'button'; chk.onclick = () => { p.show = true; render(); changed(ctx); }; side.appendChild(chk);
-        if (p.show) { const ok = ptsP.every(([x, y]) => p.picked.some(q => q[0] === x && q[1] === y)) && p.picked.length === ptsP.length; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? '모두 맞아요. 점들이 원점을 지나는 한 직선 위에 있어요 — 정비례.' : '주황 점과 비교해 보세요.')); }
+        if (p.show) { const ok = ptsP.every(([x, y]) => p.picked.some(q => q[0] === x && q[1] === y)) && p.picked.length === ptsP.length; side.appendChild(el('div', 'tl-badge' + (ok ? '' : ' bad'), ok ? '모두 맞아요. 점들이 원점을 지나는 한 직선 위에 놓여요. 이런 관계가 정비례예요.' : '주황 점이 정답이에요. 내가 누른 점과 비교해 봐요.')); }
       }
       wrap.appendChild(side); S.body.appendChild(wrap);
     }
-    const quad = (a, b) => (!a && !b) ? '원점' : (!a || !b) ? '축 위의 점 — 어느 사분면에도 속하지 않음' : `제${a > 0 ? (b > 0 ? 1 : 4) : (b > 0 ? 2 : 3)}사분면`;
+    const mm = v => String(v).replace('-', '−');
+    const quad = (a, b) => (!a && !b) ? '원점 (0, 0)이에요.' : (!a || !b) ? '축 위에 있는 점이라 어느 사분면에도 속하지 않아요.' : `제${a > 0 ? (b > 0 ? 1 : 4) : (b > 0 ? 2 : 3)}사분면에 있는 점이에요.`;
     return { update: render, dispose() { S.root.remove(); }, describe: p => `좌표 ${p.mode}` };
   }
   coordpick.defaults = { mode: 'place', t: [3, -2], k: 2, picked: [], ans: '', show: false };

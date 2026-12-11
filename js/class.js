@@ -16,7 +16,7 @@
   const CFG = window.MT_CONFIG || {};
   const STEPS = CLASS.steps, stepById = Object.fromEntries(STEPS.map(s => [s.id, s]));
   const lessonById = Object.fromEntries(CONTENT.lessons.map(l => [l.id, l]));
-  const FLOW = [['ask', '질문'], ['do', '해 보기'], ['sum', '정리'], ['prob', '문제'], ['mini', '틀린 말'], ['words', '단어'], ['notes', '오답']];
+  const FLOW = [['ask', '질문'], ['do', '해 보기'], ['sum', '정리'], ['prob', '문제'], ['mini', '틀린 말'], ['words', '단어'], ['notes', '틀린 문제']];
   const WHY = ['계산 실수', '부호를 놓침', '개념이 헷갈림', '문제를 잘못 읽음'];
   const blankPr = () => ({ gen: '', seed: 0, ans: '', work: '', checked: false, ok: null, why: '', hint: 0 });
   const blankMini = () => ({ picks: [null, null, null], fixes: ['', '', ''], reveal: false });
@@ -77,7 +77,7 @@
       else {
         chip(connected() ? (peerSeen ? `학생 연결됨 · ${room}` : `학생 기다리는 중 · ${room}`) : '연결 중…', connected() && peerSeen ? 'on' : 'wait');
         btn('QR', showQR);
-        btn(S.pause ? '멈춤 풀기' : '멈춤', () => { S.pause = !S.pause; commit(); }, S.pause ? 'warn' : '');
+        btn(S.pause ? '학생 화면 다시 열기' : '학생 화면 멈추기', () => { S.pause = !S.pause; commit(); }, S.pause ? 'warn' : '');
       }
       btn('원장 노트', () => openSheet('teacher'), sheet === 'teacher' ? 'warn' : 'ghost');
     } else if (ROLE === 'student') {
@@ -90,7 +90,7 @@
     if (!room) return;
     const url = CFG.shareUrl ? CFG.shareUrl + '#student-' + room : location.origin + location.pathname + '?role=student&room=' + room;
     let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 7, margin: 2, scalable: true }); } catch (e) { qr = ''; }
-    modal(`<h2>태블릿으로 찍어요</h2><div class="k-qr">${qr}</div><div class="k-note">또는 방 번호</div><div class="k-room">${room}</div><button type="button" class="k-btn primary big" data-close>닫기</button>`);
+    modal(`<h2>태블릿으로 찍어요</h2><div class="k-qr">${qr}</div><div class="k-note">카메라가 안 되면 학생 화면에서 「선생님 방 들어가기」를 누르고 이 번호를 넣어요</div><div class="k-room">${room}</div><button type="button" class="k-btn primary big" data-close>닫기</button>`);
   }
   function askRoom() {
     modal(`<h2>선생님 방 번호</h2><p class="k-note">선생님 화면에 보이는 4자리 수</p><input class="k-roomin" id="k-roomin" inputmode="numeric" maxlength="4" autocomplete="off"><div class="k-row" style="justify-content:center"><button type="button" class="k-btn primary big" id="k-go">들어가기</button><button type="button" class="k-btn ghost" data-close>혼자 할래요</button></div>`);
@@ -99,7 +99,7 @@
     $('#k-go').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   }
   function askLeave() {
-    modal(`<h2>혼자 하기로 바꿀까요?</h2><div class="k-row" style="justify-content:center"><button type="button" class="k-btn primary big" id="k-leave">네, 나갈래요</button><button type="button" class="k-btn ghost" data-close>계속 연결</button></div>`);
+    modal(`<h2>선생님 방에서 나갈까요?</h2><p class="k-note">나가면 선생님 화면을 따라가지 않고 혼자 풀어요.</p><div class="k-row" style="justify-content:center"><button type="button" class="k-btn primary big" id="k-leave">네, 나갈래요</button><button type="button" class="k-btn ghost" data-close>아니요, 계속할래요</button></div>`);
     $('#k-leave').onclick = () => { closeModal(); leave(); };
   }
   function modal(html) { const m = $('#k-modal'); m.hidden = false; m.innerHTML = `<div class="k-box">${html}</div>`; m.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal); m.onclick = e => { if (e.target === m) closeModal(); }; }
@@ -232,7 +232,7 @@
     }
     if (locked) {
       if (S.pr.ok) h += `<div class="k-fb ok">맞았어요. ${S.pr.work ? '생각한 과정도 잘 적었어요.' : '다음엔 어떻게 생각했는지도 한 줄 써 봐요.'}</div>`;
-      else h += `<div class="k-fb bad">내 답 「${esc(minus(S.pr.ans))}」은(는) 맞는 답과 달라요. 어디서 달라졌을까? 하나 골라 봐요.<div class="k-whys">${WHY.map(w => `<button type="button" class="k-why${S.pr.why === w ? ' on' : ''}" data-why="${w}" ${ca ? '' : 'disabled'}>${w}</button>`).join('')}</div></div>`;
+      else h += `<div class="k-fb bad">내가 쓴 답 「${esc(minus(S.pr.ans))}」, 맞는 답과 달라요. 왜 틀렸는지 아래에서 하나 골라 봐요.<div class="k-whys">${WHY.map(w => `<button type="button" class="k-why${S.pr.why === w ? ' on' : ''}" data-why="${w}" ${ca ? '' : 'disabled'}>${w}</button>`).join('')}</div></div>`;
     }
     const showAll = locked && (S.pr.ok || S.pr.why);
     const n = showAll ? it.sol.length : S.pr.hint;
@@ -287,8 +287,8 @@
       const pk = S.mini.picks[i];
       h += `<div class="k-mini${S.mini.reveal ? (c.ok ? ' t' : ' f') : ''}"><div class="k-who"><i>미니</i>${i + 1}번 말</div><div class="k-mini-ko">“${esc(c.ko)}”</div><div class="k-mini-en">${esc(c.en)}</div>
         <div class="k-row">${[['t', '맞는 말'], ['f', '틀린 말']].map(([v, t]) => `<button type="button" class="k-btn${pk === v ? ' on' : ''}" data-pick="${i}:${v}" ${ca ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
-      if (pk === 'f') h += `<div style="margin-top:12px"><label class="k-label">바르게 고쳐 쓰기 (I disagree because …)</label><textarea class="k-text" data-k="fix${i}" style="min-height:72px" ${ca ? '' : 'readonly'}>${esc(S.mini.fixes[i])}</textarea></div>`;
-      if (S.mini.reveal) h += `<div class="k-fb ${c.ok ? 'ok' : 'bad'}">${c.ok ? '맞는 말이에요.' : '틀린 말이에요. → ' + esc(c.fix || '')}${pk ? (((pk === 't') === c.ok) ? ' 잘 찾았어요.' : ' 다시 같이 봐요.') : ''}</div>`;
+      if (pk === 'f') h += `<div style="margin-top:12px"><label class="k-label">어디가 틀렸는지 바르게 고쳐 써요 (영어로 쓰려면: I disagree because …)</label><textarea class="k-text" data-k="fix${i}" style="min-height:72px" ${ca ? '' : 'readonly'}>${esc(S.mini.fixes[i])}</textarea></div>`;
+      if (S.mini.reveal) h += `<div class="k-fb ${c.ok ? 'ok' : 'bad'}">${c.ok ? '맞는 말이에요.' : '틀린 말이에요. → ' + esc(c.fix || '')}${pk ? (((pk === 't') === c.ok) ? ' 잘 찾았어요.' : ' 선생님과 다시 같이 봐요.') : ''}</div>`;
       h += `</div>`;
     });
     h += `</div>`;
@@ -319,10 +319,10 @@
   // 7 오답 노트
   function notesHTML(st) {
     const log = SYNC.records.all().filter(a => a.ok === false);
-    if (!log.length) return `<div class="k-eyebrow">오답 노트</div><h1 class="k-h">아직 비어 있어요</h1><p class="k-en">문제에서 틀린 것은 여기에 모여요. 다시 보면 실력이 돼요.</p>`;
-    const row = a => `<li><div class="q">${esc(a.q)}</div><div class="a">내 답 <b>${esc(minus(a.ans || '(빈칸)'))}</b> · 맞는 답 <b>${esc(a.right || '')}</b>${a.why ? ` · 까닭: ${esc(a.why)}` : ''}</div>${a.work ? `<div class="a">내 생각: ${esc(a.work)}</div>` : ''}</li>`;
+    if (!log.length) return `<div class="k-eyebrow">틀린 문제 모음</div><h1 class="k-h">아직 비어 있어요</h1><p class="k-en">「문제」에서 틀린 문제가 여기에 저절로 모여요. 나중에 다시 풀어 봐요.</p>`;
+    const row = a => `<li><div class="q">${esc(a.q)}</div><div class="a">내 답 <b>${esc(minus(a.ans || '(빈칸)'))}</b> · 맞는 답 <b>${esc(a.right || '')}</b>${a.why ? ` · 틀린 까닭: ${esc(a.why)}` : ''}</div>${a.work ? `<div class="a">내 생각: ${esc(a.work)}</div>` : ''}</li>`;
     const here = log.filter(a => a.step === st.id), rest = log.filter(a => a.step !== st.id);
-    return `<div class="k-eyebrow">오답 노트</div><h1 class="k-h">다시 볼 문제 ${log.length}개</h1>${here.length ? `<h3>이 단원</h3><ul class="k-notes">${here.slice(-15).reverse().map(row).join('')}</ul>` : ''}${rest.length ? `<h3>다른 단원</h3><ul class="k-notes">${rest.slice(-15).reverse().map(row).join('')}</ul>` : ''}`;
+    return `<div class="k-eyebrow">틀린 문제 모음</div><h1 class="k-h">다시 풀어 볼 문제 ${log.length}개</h1>${here.length ? `<h3>지금 단원</h3><ul class="k-notes">${here.slice(-15).reverse().map(row).join('')}</ul>` : ''}${rest.length ? `<h3>다른 단원</h3><ul class="k-notes">${rest.slice(-15).reverse().map(row).join('')}</ul>` : ''}`;
   }
 
   /* ── 시작 ── */
