@@ -76,11 +76,11 @@
 
   /* ═════ T02 소수 체 ═════ */
   function sieve(ctx) {
-    const S = shell(ctx, '소수 체');
+    const S = shell(ctx, '소수 거르기 표');
     function render() {
       const p = ctx.params; S.clear();
       const seg = el('div', 'seg');
-      [['sieve', '체로 지우기'], ['check', '내 답 검사']].forEach(([v, t]) => { const b = el('button', p.mode === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.mode = v; p.show = false; render(); changed(ctx); }; seg.appendChild(b); });
+      [['sieve', '배수 지우기'], ['check', '내 답 검사']].forEach(([v, t]) => { const b = el('button', p.mode === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.mode = v; p.show = false; render(); changed(ctx); }; seg.appendChild(b); });
       S.bar.appendChild(seg);
       const rs = el('div', 'seg');
       [[1, '1~50'], [51, '51~100'], [0, '1~100']].forEach(([v, t]) => { const b = el('button', p.from === v ? 'on' : '', t); b.type = 'button'; b.onclick = () => { p.from = v; render(); changed(ctx); }; rs.appendChild(b); });
@@ -122,7 +122,7 @@
       }
       S.foot.appendChild(f);
     }
-    return { update: render, dispose() { S.root.remove(); }, describe: p => `소수 체 ${p.mode}` };
+    return { update: render, dispose() { S.root.remove(); }, describe: p => `소수 거르기 표 ${p.mode}` };
   }
   sieve.defaults = { mode: 'sieve', from: 0, circled: [], crossed: [], marked: [], show: false, last: 0 };
   sieve.presets = { sieve: { mode: 'sieve', from: 0 }, check51: { mode: 'check', from: 51, marked: [], show: false } };
@@ -131,7 +131,7 @@
   /* ═════ T07 소인수 나무 ═════ */
   // 나무: { v, k:[left,right] | null }
   function factortree(ctx) {
-    const S = shell(ctx, '소인수 나무');
+    const S = shell(ctx, '쪼개기 나무 (소인수분해)');
     const leaves = (t, out = []) => { if (t.k) { leaves(t.k[0], out); leaves(t.k[1], out); } else out.push(t); return out; };
     const nodeAt = (t, path) => path.reduce((n, i) => n.k[i], t);
     function layout(t) { // 잎 순서로 x, 깊이로 y
@@ -289,7 +289,7 @@
 
   /* ═════ 1월 셈돌 (+/− 돌, 0 쌍 지우기) ═════ */
   function chips(ctx) {
-    const S = shell(ctx, '셈돌');
+    const S = shell(ctx, '바둑돌 셈');
     function render() {
       const p = ctx.params; S.clear();
       S.bar.appendChild(numInput(p.a, v => { p.a = Math.max(-9, Math.min(9, v)); reset(p); render(); changed(ctx); }, { min: -9, max: 9, label: 'a' }));
@@ -313,12 +313,12 @@
         };
         f.appendChild(go);
       } else if (p.stage === 1) {
-        f.appendChild(el('span', 'tl-lab', `가져갈 ${sb} 돌이 모자라요. (+, −) 0 쌍을 ${p.zero}개 넣었어요 — 값은 그대로예요. 이제 가져갈 수 있어요.`));
+        f.appendChild(el('span', 'tl-lab', `가져갈 ${sb} 돌이 모자라요. + 돌과 − 돌을 한 쌍씩, ${p.zero}쌍 넣었어요. 한 쌍은 합이 0이라 값은 그대로예요. 이제 가져갈 수 있어요.`));
         const go = el('button', 'tl-btn primary', '가져가기'); go.type = 'button'; go.onclick = () => { if (p.b >= 0) p.pos -= nb; else p.neg -= nb; p.stage = 2; render(); changed(ctx); }; f.appendChild(go);
       } else if (p.stage === 2) {
         const k = Math.min(p.pos, p.neg);
         f.appendChild(el('span', 'tl-lab', k ? `+ 와 − 를 한 쌍씩 짝지으면 0이 돼요. ${k}쌍을 지워요.` : '짝지을 것이 없어요.'));
-        const go = el('button', 'tl-btn primary', k ? '0 쌍 지우기' : '결과 보기'); go.type = 'button'; go.onclick = () => { p.pairs = k; p.stage = 3; render(); changed(ctx); }; f.appendChild(go);
+        const go = el('button', 'tl-btn primary', k ? '+ − 짝 지우기' : '결과 보기'); go.type = 'button'; go.onclick = () => { p.pairs = k; p.stage = 3; render(); changed(ctx); }; f.appendChild(go);
       } else {
         const res = p.op === 'add' ? p.a + p.b : p.a - p.b; const mm = v => v < 0 ? '−' + (-v) : '+' + v; const r0 = v => v < 0 ? '−' + (-v) : String(v);
         f.appendChild(el('span', 'tl-badge', `남은 돌: ${res > 0 ? '+ ' + res + '개' : res < 0 ? '− ' + (-res) + '개' : '없음'} → (${mm(p.a)}) ${p.op === 'add' ? '+' : '−'} (${mm(p.b)}) = ${r0(res)}`));
@@ -328,7 +328,7 @@
     }
     function reset(p) { p.pos = Math.max(0, p.a); p.neg = Math.max(0, -p.a); p.stage = 0; p.pairs = 0; p.zero = 0; }
     { const q = ctx.params; if (q.stage === 0 && q.pos - q.neg !== q.a) reset(q); }
-    return { update: render, dispose() { S.root.remove(); }, describe: p => `셈돌 (${p.a}) ${p.op === 'add' ? '+' : '−'} (${p.b})` };
+    return { update: render, dispose() { S.root.remove(); }, describe: p => `바둑돌 셈 (${p.a}) ${p.op === 'add' ? '+' : '−'} (${p.b})` };
   }
   chips.defaults = { a: 3, op: 'add', b: -5, pos: 3, neg: 0, stage: 0, pairs: 0, zero: 0 };
   chips.presets = { add: { a: 3, op: 'add', b: -5, pos: 3, neg: 0, stage: 0, pairs: 0, zero: 0 }, sub: { a: -2, op: 'sub', b: -4, pos: 0, neg: 2, stage: 0, pairs: 0, zero: 0 }, sub2: { a: 2, op: 'sub', b: 5, pos: 2, neg: 0, stage: 0, pairs: 0, zero: 0 } };
@@ -418,8 +418,8 @@
 
   // 3D 튜터 본문에 붙일 「손으로 해 보기」 버튼 (단원 id → 도구)
   VIZ.lessonTools = {
-    'm1-prime': [['rectarray', 'n12', 'T01 직사각형 배열'], ['sieve', 'sieve', 'T02 소수 체'], ['factortree', 'n60', 'T07 소인수 나무'], ['primevenn', 'p1218', 'T08 소인수 벤 그림']],
-    'm1-int': [['numline2', 'thermo', 'T11 수직선 조작기'], ['chips', 'add', '셈돌 덧셈'], ['chips', 'sub', '셈돌 뺄셈']],
+    'm1-prime': [['rectarray', 'n12', '타일로 직사각형 만들기'], ['sieve', 'sieve', '소수 거르기 표'], ['factortree', 'n60', '쪼개기 나무 (소인수분해)'], ['primevenn', 'p1218', '소인수 벤 그림']],
+    'm1-int': [['numline2', 'thermo', '온도계 수직선'], ['chips', 'add', '바둑돌 덧셈'], ['chips', 'sub', '바둑돌 뺄셈']],
     'm1-expr': [['algtiles', 'like', '식 타일']],
     'm1-coord': [['coordpick', 'place', '좌표 찍기'], ['coordpick', 'read', '좌표 읽기']],
     'm1-prop': [['coordpick', 'prop', '정비례 표 → 그래프']]

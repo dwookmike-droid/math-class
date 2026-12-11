@@ -8,8 +8,12 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const minus = v => String(v).replace(/-/g, '−');
   const qs = new URLSearchParams(location.search);
-  const ROLE = qs.get('role') === 'board' ? 'board' : qs.get('role') === 'student' ? 'student' : null;
-  const isBoard = ROLE === 'board';
+  // 역할·방 번호: ?role=student&room=1234 (웹) 또는 #student-1234 (아티팩트는 # 뒤만 넘어온다)
+  const hm = (location.hash.match(/^#(board|student)(?:-(\d{4}))?$/) || []);
+  const pickRole = () => { const r = qs.get('role') || hm[1]; return r === 'board' || r === 'student' ? r : null; };
+  let ROLE = pickRole();
+  let isBoard = ROLE === 'board';
+  const CFG = window.MT_CONFIG || {};
   const STEPS = CLASS.steps, stepById = Object.fromEntries(STEPS.map(s => [s.id, s]));
   const lessonById = Object.fromEntries(CONTENT.lessons.map(l => [l.id, l]));
   const FLOW = [['ask', '질문'], ['do', '해 보기'], ['sum', '정리'], ['prob', '문제'], ['mini', '틀린 말'], ['words', '단어'], ['notes', '오답']];
@@ -77,14 +81,14 @@
       }
       btn('원장 노트', () => openSheet('teacher'), sheet === 'teacher' ? 'warn' : 'ghost');
     } else if (ROLE === 'student') {
-      if (link) { chip(connected() ? '선생님과 연결됨' : linkState === 'err' ? '연결 안 됨' : '연결 중…', connected() ? 'on' : linkState === 'err' ? 'err' : 'wait'); btn('나가기', () => { if (confirm('혼자 하기로 바꿀까요?')) leave(); }, 'ghost'); }
+      if (link) { chip(connected() ? '선생님과 연결됨' : linkState === 'err' ? '연결 안 됨' : '연결 중…', connected() ? 'on' : linkState === 'err' ? 'err' : 'wait'); btn('나가기', askLeave, 'ghost'); }
       else btn('선생님 방 들어가기', askRoom, 'primary');
     }
     $('#k-pause').hidden = !(ROLE === 'student' && link && S.pause);
   }
   function showQR() {
     if (!room) return;
-    const url = location.origin + location.pathname + '?role=student&room=' + room;
+    const url = CFG.shareUrl ? CFG.shareUrl + '#student-' + room : location.origin + location.pathname + '?role=student&room=' + room;
     let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 7, margin: 2, scalable: true }); } catch (e) { qr = ''; }
     modal(`<h2>태블릿으로 찍어요</h2><div class="k-qr">${qr}</div><div class="k-note">또는 방 번호</div><div class="k-room">${room}</div><button type="button" class="k-btn primary big" data-close>닫기</button>`);
   }
@@ -93,6 +97,10 @@
     const inp = $('#k-roomin'); inp.focus();
     const go = () => { const v = (inp.value.match(/\d{4}/) || [])[0]; if (!v) { inp.classList.add('bad'); return; } closeModal(); join(v); };
     $('#k-go').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  function askLeave() {
+    modal(`<h2>혼자 하기로 바꿀까요?</h2><div class="k-row" style="justify-content:center"><button type="button" class="k-btn primary big" id="k-leave">네, 나갈래요</button><button type="button" class="k-btn ghost" data-close>계속 연결</button></div>`);
+    $('#k-leave').onclick = () => { closeModal(); leave(); };
   }
   function modal(html) { const m = $('#k-modal'); m.hidden = false; m.innerHTML = `<div class="k-box">${html}</div>`; m.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal); m.onclick = e => { if (e.target === m) closeModal(); }; }
   function closeModal() { $('#k-modal').hidden = true; }
@@ -131,9 +139,9 @@
       const st = stepById[S.step], t = st.teacher || {};
       let h = `<div class="k-sheet-head"><h2>원장 노트 · ${esc(st.title)}</h2>${close}</div><p class="k-note">프로젝터에도 보입니다. 다 보면 닫으세요.</p>`;
       if (t.see) h += `<h3>이 단원에서 볼 것</h3><p>${esc(t.see)}</p>`;
-      if (t.trap && t.trap.length) h += `<h3>걸릴 만한 곳</h3><ul>${t.trap.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      if (t.trap && t.trap.length) h += `<h3>학생이 자주 틀리는 곳</h3><ul>${t.trap.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
       if (t.ask && t.ask.length) h += `<h3>이 순서로 물어보기</h3><ol>${t.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
-      if (t.timing) h += `<h3>진행표</h3><p>${esc(t.timing)}</p>`;
+      if (t.timing) h += `<h3>시간 배분</h3><p>${esc(t.timing)}</p>`;
       if (st.mini) h += `<h3>틀린 말 찾기 정답 <small>${esc(st.mini.when || '')}</small>${st.mini.draft ? '<span class="k-draft">초안</span>' : ''}</h3><ol>${st.mini.cards.map(c => `<li><b>${c.ok ? '맞음' : '틀림'}</b> — ${esc(c.ko)}${c.fix ? ` → ${esc(c.fix)}` : ''}</li>`).join('')}</ol>`;
       h += `<div class="k-row"><button type="button" class="k-btn" id="k-stamp">${S.prog[st.id] ? '배움 표시 지우기' : '오늘 배운 단원으로 표시'}</button></div>`;
       el.innerHTML = h;
@@ -164,7 +172,8 @@
   // 1 질문: 답을 배우기 전에 먼저 생각을 적는다
   function askHTML(st) {
     const q = splitQ(st.question);
-    return `<div class="k-eyebrow">오늘의 질문</div><h1 class="k-h">${esc(q.ko)}</h1>${q.en ? `<p class="k-en">${esc(q.en)}</p>` : ''}
+    const story = (st.story || []).length ? `<div class="k-story"><div class="k-story-t">이런 일이 있어요</div>${st.story.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '';
+    return `${story}<div class="k-eyebrow">오늘의 질문</div><h1 class="k-h">${esc(q.ko)}</h1>${q.en ? `<p class="k-en">${esc(q.en)}</p>` : ''}
       ${st.later ? '<p class="k-note">수업에서는 3월 뒤에 배우는 단원이에요. 먼저 봐도 괜찮아요.</p>' : ''}
       <div class="k-card"><label class="k-label" for="k-pred">내 생각 먼저 (틀려도 괜찮아요)</label><textarea class="k-text" id="k-pred" data-k="pred" placeholder="왜 그럴까? 한두 줄로" ${canAnswer() ? '' : 'readonly'}>${esc(S.predict)}</textarea></div>`;
   }
@@ -176,7 +185,7 @@
     if (!l) return '<p class="k-note">정리할 내용이 아직 없어요.</p>';
     const keys = (st.sum || l.keys || []).map(k => esc(k).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
     return `<div class="k-eyebrow">${esc(l.unit)} · 꼭 알아 둘 것</div><h1 class="k-h">${esc(st.title)}</h1><ol class="k-keys">${keys.map(k => `<li><div>${k}</div></li>`).join('')}</ol>
-      ${isBoard ? `<div class="k-row"><a class="k-btn ghost" href="tutor.html#${esc(l.id)}" target="_blank" rel="noopener">교과서식 자세한 설명 열기 ↗</a></div>` : ''}`;
+      ${isBoard ? `<div class="k-row"><a class="k-btn ghost" href="${CFG.tutorUrl ? esc(CFG.tutorUrl) : 'tutor.html'}#${esc(l.id)}" target="_blank" rel="noopener">교과서처럼 자세한 설명 보기 ↗</a></div>` : ''}`;
   }
 
   // 2 해 보기: 조작 도구
@@ -273,7 +282,7 @@
   function miniHTML(st) {
     if (!st.mini) return '<p class="k-note">이 단원에는 틀린 말 찾기가 없어요.</p>';
     const ca = canAnswer();
-    let h = `<div class="k-eyebrow">틀린 말 찾기</div><h1 class="k-h">미니가 한 말, 다 맞을까?</h1><p class="k-en">틀린 말이 있으면 찾아서 고쳐 써요. 몇 개가 틀렸는지는 비밀이에요.</p><div class="k-minis">`;
+    let h = `<div class="k-eyebrow">틀린 말 찾기</div><h1 class="k-h">AI 친구 미니가 한 말, 다 맞을까?</h1><p class="k-en">미니는 가끔 틀린 말을 해요. 틀린 말을 찾아서 바르게 고쳐 써요. 몇 개가 틀렸는지는 비밀이에요.</p><div class="k-minis">`;
     st.mini.cards.forEach((c, i) => {
       const pk = S.mini.picks[i];
       h += `<div class="k-mini${S.mini.reveal ? (c.ok ? ' t' : ' f') : ''}"><div class="k-who"><i>미니</i>${i + 1}번 말</div><div class="k-mini-ko">“${esc(c.ko)}”</div><div class="k-mini-en">${esc(c.en)}</div>
@@ -296,7 +305,7 @@
 
   // 6 단어와 오늘의 영어 문장
   function wordsHTML(st) {
-    let h = `<div class="k-eyebrow">단어</div><h1 class="k-h">오늘의 말 ${st.terms.length}개</h1>`;
+    let h = `<div class="k-eyebrow">단어</div><h1 class="k-h">오늘의 낱말 ${st.terms.length}개</h1>`;
     if (st.terms.length) h += `<div class="k-row" style="margin:0 0 14px">${canLead() ? `<button type="button" class="k-btn" data-act="hide">${S.hideKo ? '한국어 보이기' : '한국어 가리고 맞혀 보기'}</button>` : ''}</div><div class="k-words">${st.terms.map(([en, ko]) => `<button type="button" class="k-word"><span class="ko${S.hideKo ? ' hid' : ''}">${esc(ko)}</span><span class="en">${esc(en)}</span></button>`).join('')}</div>`;
     if (st.frame) h += `<div class="k-card" style="margin-top:18px"><div class="k-eyebrow">오늘의 영어 문장</div><div class="k-frame">${esc(st.frame)}</div><p class="k-note">빈칸을 채워 공책에 한 문장 써요.</p></div>`;
     return h;
@@ -319,11 +328,16 @@
   /* ── 시작 ── */
   $('#k-unit').onclick = () => { if (canLead()) openSheet('units'); };
   if (!ROLE) {
-    $('#app').innerHTML = `<div class="k-pick"><h1>오늘의 수학</h1><p class="k-en">이 기기는 누가 쓰나요?</p><div class="k-row"><a class="k-btn primary big" href="?role=board">선생님 (프로젝터 iPad)</a><a class="k-btn big" href="?role=student">학생 (태블릿)</a></div></div>`;
+    const keep = $('#app').innerHTML;
+    $('#app').innerHTML = `<div class="k-pick"><h1>오늘의 수학</h1><p class="k-en">이 기기는 누가 쓰나요?</p><div class="k-row"><a class="k-btn primary big" href="#board" data-role="board">선생님 (프로젝터 iPad)</a><a class="k-btn big" href="#student" data-role="student">학생 (태블릿)</a></div></div>`;
+    $('#app').querySelectorAll('[data-role]').forEach(a => a.onclick = () => { ROLE = a.dataset.role; isBoard = ROLE === 'board'; $('#app').innerHTML = keep; $('#k-unit').onclick = () => { if (canLead()) openSheet('units'); }; boot(); });
     return;
   }
+  boot();
+  function boot() {
   render();
-  const want = qs.get('room') || (() => { try { return sessionStorage.getItem('mt_room_' + ROLE); } catch (e) { return null; } })();
+  const want = qs.get('room') || hm[2] || (() => { try { return sessionStorage.getItem('mt_room_' + ROLE); } catch (e) { return null; } })();
   if (want && /^\d{4}$/.test(want)) join(want);
   window.addEventListener('beforeunload', e => { if (isBoard && link) { e.preventDefault(); e.returnValue = ''; } });
+  }
 })();
