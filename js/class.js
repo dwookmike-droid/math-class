@@ -20,7 +20,7 @@
   const WHY = ['계산 실수', '부호를 놓침', '개념이 헷갈림', '문제를 잘못 읽음'];
   const blankPr = () => ({ gen: '', seed: 0, ans: '', work: '', checked: false, ok: null, why: '', hint: 0 });
   const blankMini = () => ({ picks: [null, null, null], fixes: ['', '', ''], reveal: false });
-  let S = { step: 's1', at: 'ask', predict: '', viz: null, pr: blankPr(), mini: blankMini(), hideKo: false, pause: false, prog: SYNC.records.progress(), ver: 0 };
+  let S = { step: 's1', at: 'ask', predict: '', viz: null, pr: blankPr(), mini: blankMini(), hideKo: false, askShow: false, exOpen: [], act: {}, actShow: [], pause: false, prog: SYNC.records.progress(), ver: 0 };
   let link = null, linkState = 'off', room = null, applying = false, peerSeen = false, sheet = null;
   const connected = () => !!link && linkState === 'on';
   const follow = () => ROLE === 'student' && !!link;        // 방에 들어온 학생은 원장 화면을 따라간다
@@ -134,7 +134,7 @@
         h += `</div>`;
       }
       el.innerHTML = h;
-      el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { S.step = b.dataset.u; S.at = 'ask'; S.predict = ''; S.viz = null; S.pr = blankPr(); S.mini = blankMini(); sheet = null; renderSheet(); commit(); });
+      el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { S.step = b.dataset.u; S.at = 'ask'; S.predict = ''; S.viz = null; S.pr = blankPr(); S.mini = blankMini(); S.askShow = false; S.exOpen = []; S.act = {}; S.actShow = []; sheet = null; renderSheet(); commit(); });
     } else {
       const st = stepById[S.step], t = st.teacher || {};
       let h = `<div class="k-sheet-head"><h2>원장 노트 · ${esc(st.title)}</h2>${close}</div><p class="k-note">프로젝터에도 보입니다. 다 보면 닫으세요.</p>`;
@@ -156,12 +156,12 @@
     const st = stepById[S.step];
     const scr = $('#k-screen'), tool = $('#k-tool');
     tool.hidden = S.at !== 'do'; scr.hidden = S.at === 'do';
-    if (S.at === 'do') return renderDo(st);
+    if (S.at === 'do') return renderDo(st, o);
     if (VIZ.getState()) { applying = true; VIZ.dispose(); applying = false; mountedKey = null; }
     const focus = o.remote && document.activeElement && scr.contains(document.activeElement) ? document.activeElement.dataset.k : null;
     const html = { ask: askHTML, sum: sumHTML, prob: probHTML, mini: miniHTML, words: wordsHTML, notes: notesHTML }[S.at](st);
     scr.innerHTML = `<div class="k-wrap">${html}</div>`;
-    ({ ask: bindAsk, prob: bindProb, mini: bindMini, words: bindWords }[S.at] || (() => { }))(st);
+    ({ ask: bindAsk, sum: bindSum, prob: bindProb, mini: bindMini, words: bindWords }[S.at] || (() => { }))(st);
     if (focus) { const e = scr.querySelector(`[data-k="${focus}"]`); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (er) { /* ignore */ } } }
     if (!o.remote) scr.scrollTop = 0;
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([scr]).catch(() => { });
@@ -175,9 +175,11 @@
     const story = (st.story || []).length ? `<div class="k-story"><div class="k-story-t">이런 일이 있어요</div>${st.story.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '';
     return `${story}<div class="k-eyebrow">오늘의 질문</div><h1 class="k-h">${esc(q.ko)}</h1>${q.en ? `<p class="k-en">${esc(q.en)}</p>` : ''}
       ${st.later ? '<p class="k-note">수업에서는 3월 뒤에 배우는 단원이에요. 먼저 봐도 괜찮아요.</p>' : ''}
-      <div class="k-card"><label class="k-label" for="k-pred">내 생각 먼저 (틀려도 괜찮아요)</label><textarea class="k-text" id="k-pred" data-k="pred" placeholder="왜 그럴까? 한두 줄로" ${canAnswer() ? '' : 'readonly'}>${esc(S.predict)}</textarea></div>`;
+      <div class="k-card"><label class="k-label" for="k-pred">내 생각 먼저 (틀려도 괜찮아요)</label><textarea class="k-text" id="k-pred" data-k="pred" placeholder="왜 그럴까? 한두 줄로" ${canAnswer() ? '' : 'readonly'}>${esc(S.predict)}</textarea></div>
+      ${(st.answer || []).length ? `${canLead() ? `<div class="k-row"><button type="button" class="k-btn${S.askShow ? '' : ' primary big'}" data-act="ans">${S.askShow ? '답 가리기' : '답과 설명 보기'}</button></div>` : (S.askShow ? '' : '<p class="k-note">생각을 적고 나면 선생님이 답을 보여 줘요.</p>')}
+      ${S.askShow ? `<div class="k-card k-answer"><div class="k-eyebrow">답과 설명</div>${st.answer.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}` : ''}`;
   }
-  function bindAsk() { const t = $('#k-pred'); if (t) t.oninput = () => { S.predict = t.value; commit({ quiet: true, debounce: true }); }; }
+  function bindAsk() { const t = $('#k-pred'); if (t) t.oninput = () => { S.predict = t.value; commit({ quiet: true, debounce: true }); }; const a = $('#k-screen [data-act="ans"]'); if (a) a.onclick = () => { S.askShow = !S.askShow; commit(); }; }
 
   // 3 정리: 교과서 핵심을 번호 카드로
   function sumHTML(st) {
@@ -185,14 +187,32 @@
     if (!l) return '<p class="k-note">정리할 내용이 아직 없어요.</p>';
     const keys = (st.sum || l.keys || []).map(k => esc(k).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
     return `<div class="k-eyebrow">${esc(l.unit)} · 꼭 알아 둘 것</div><h1 class="k-h">${esc(st.title)}</h1><ol class="k-keys">${keys.map(k => `<li><div>${k}</div></li>`).join('')}</ol>
+      ${(st.ex || []).length ? `<h2 class="k-h2">예제로 확인하기</h2>${st.ex.map((e, i) => { const op = (S.exOpen || []).includes(i); return `<div class="k-card k-ex"><div class="k-eyebrow">예제 ${i + 1}</div><p class="k-prob">${esc(e.q)}</p>${op ? `<ol class="k-steps">${e.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="k-fb ok"><b>답</b> ${esc(e.a)}</div>` : ''}${canLead() ? `<button type="button" class="k-btn${op ? ' ghost' : ''}" data-ex="${i}">${op ? '풀이 가리기' : '풀이 보기'}</button>` : (op ? '' : '<p class="k-note">먼저 공책에 풀어 봐요. 선생님이 풀이를 열어 줘요.</p>')}</div>`; }).join('')}` : ''}
       ${isBoard ? `<div class="k-row"><a class="k-btn ghost" href="${CFG.tutorUrl ? esc(CFG.tutorUrl) : 'tutor.html'}#${esc(l.id)}" target="_blank" rel="noopener">교과서처럼 자세한 설명 보기 ↗</a></div>` : ''}`;
   }
 
+  function bindSum() { $('#k-screen').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const i = +b.dataset.ex, o = S.exOpen || []; S.exOpen = o.includes(i) ? o.filter(x => x !== i) : o.concat(i); commit(); }); }
+
   // 2 해 보기: 조작 도구
   let mountedKey = null;
-  function renderDo(st) {
+  function renderAct(st, o) {
+    const tool = $('#k-tool'); let box = $('#k-act');
+    const acts = st.act || [];
+    tool.classList.toggle('has-act', !!acts.length); tool.classList.toggle('act-only', !!acts.length && !st.tools.length);
+    if (!acts.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('aside'); box.id = 'k-act'; box.className = 'k-act'; tool.appendChild(box); }
+    const foc = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.a : null;
+    if (foc && !o.remote) return;  // 내가 쓰는 중이면 다시 그리지 않는다
+    const ca = canAnswer(), show = S.actShow || [], done = acts.filter((_, i) => ((S.act || {})[i] || '').trim()).length;
+    box.innerHTML = `<div class="k-act-head"><b>활동지</b><span>${done} / ${acts.length} 칸 채움</span></div><p class="k-note">위에서 도구를 고르고, 순서대로 해 보면서 답을 적어요.</p>` + acts.map((a, i) => `<div class="k-act-q${show.includes(i) ? ' open' : ''}"><div class="k-act-t"><i>${i + 1}</i>${esc(a.t)}</div><textarea class="k-text" data-a="${i}" rows="2" ${ca ? '' : 'readonly'} placeholder="여기에 답">${esc((S.act || {})[i] || '')}</textarea>${show.includes(i) ? `<div class="k-fb ok"><b>정답</b> ${esc(a.a)}</div>` : ''}${canLead() ? `<button type="button" class="k-btn sm${show.includes(i) ? ' ghost' : ''}" data-as="${i}">${show.includes(i) ? '정답 가리기' : '정답 보기'}</button>` : ''}</div>`).join('');
+    box.querySelectorAll('[data-a]').forEach(t => t.oninput = () => { S.act = Object.assign({}, S.act, { [t.dataset.a]: t.value }); const hd = box.querySelector('.k-act-head span'); if (hd) hd.textContent = `${acts.filter((_, j) => (S.act[j] || '').trim()).length} / ${acts.length} 칸 채움`; commit({ quiet: true, debounce: true }); });
+    box.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { const i = +b.dataset.as; S.actShow = show.includes(i) ? show.filter(x => x !== i) : show.concat(i); commit(); });
+    if (foc) { const e = box.querySelector(`[data-a="${foc}"]`); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (er) { /* ignore */ } } }
+  }
+  function renderDo(st, o = {}) {
+    renderAct(st, o);
     const pick = $('#k-toolpick'); pick.innerHTML = '';
-    if (!st.tools.length) pick.innerHTML = '<span class="k-note">이 단원은 연필로 해요.</span>';
+    if (!st.tools.length) pick.innerHTML = '<span class="k-note">이 단원은 도구 없이 공책에 풀어요.</span>';
     for (const t of st.tools) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'k-btn' + (S.viz && S.viz.type === t.type && S.viz.preset === t.preset ? ' on' : ''); b.textContent = t.label;
       b.disabled = !canLead(); b.onclick = () => { S.viz = vizSpec(t); commit(); };
